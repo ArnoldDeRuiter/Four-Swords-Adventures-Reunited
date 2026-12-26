@@ -45,9 +45,6 @@ To play, download `four-swords-setup.html` from the [latest release](../../relea
 
 This method has only been tested on my own WiiU, and with Firefox and Brave so please let me know if there is any trouble. This was also done with Linux Mint 27, but I doubt the OS would matter.
 
-## License
-
-GNU General Public License, version 3 or later. See [LICENSE](LICENSE), and [credits](docs/credits.md) for whose work this uses.
 
 | Folder | What's in it |
 | --- | --- |
@@ -59,4 +56,11 @@ GNU General Public License, version 3 or later. See [LICENSE](LICENSE), and [cre
 
 - [How it works](docs/how-it-works.md)
 - [Building it](docs/building.md)
+
+
+## License
+
+GNU General Public License, version 3 or later. See [LICENSE](LICENSE), and [credits](docs/credits.md) for whose work this uses.
+
+
 - [Whose work it's based on, and licenses](docs/credits.md)

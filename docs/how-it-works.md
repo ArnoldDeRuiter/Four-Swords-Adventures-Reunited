@@ -51,19 +51,9 @@ the game goes on meanwhile. Here a thread on the first or third core does it, wh
 
 **The GBAs.** Each runs on a thread of its own: players 1 and 3 on the first processor core, players 2 and 4 on the third. The
 game and its drawing have the second. Every frame the game exchanges data with each GBA, and `interrupts.cpp` holds
-the next frame back for a moment if they haven't answered yet, or the game would think the cable was pulled out.
+the next frame back for a moment if they haven't answered yet or the game would think the cable was pulled out.
 
 ## The setup page
 
-The finished app contains the game's code, so it can't be shared. `setup/make_setup_page.py` takes that out again. For each word
-of the app, the page only knows whether it comes from the disc or is ours. In someone's browser it reads the missing words from
+The finished app contains the game's code, so it can't be shared. `setup/make_setup_page.py` takes that out again. The page only knows whether it comes from the disc or not. In someone's browser it reads the missing words from
 their own disc, and a checksum proves that the app is exactly the one that was built. Icons are made from the disc's title movie.
-
-## Things that are easy to get wrong
-
-- A real console refuses to load or store floats at odd addresses. The Cemu emulator doesn't, so it won't show that mistake.
-  `app/checks/aligned.py` looks for one kind of it after each build.
-- A section that wants to start at a multiple of 64 KB makes the console refuse the app with error 160-2203.
-- Under the HOME menu, drawing anything hangs the console. `tick()` in `main.cpp` waits there.
-- The order in which things are closed matters. `stopParts()` in `main.cpp` has the one that works.
-- Give nothing in the game's way a lot of time: if its GBAs don't answer for about half a second, it takes them for unplugged.

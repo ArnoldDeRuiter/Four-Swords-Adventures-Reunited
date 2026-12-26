@@ -9,7 +9,18 @@ up on their own little screen, like they did on a real GBA. If player 1 uses the
 
 You can use the GamePad, Wii Remotes (and Nunchuk), Classic and Pro Controllers, or GameCube controllers with a USB adapter, and mix them. Going to see if I can get the OG GBA working too, soon. Only the GBAs are emulated. These controllers also have working speakers (not perfect but atleast adjustable) and rumble (for the controllers that can).
 
-<img width="1920" height="1080" alt="Menu" src="https://github.com/user-attachments/assets/78afcea6-e09e-4e9b-9cf7-8116c010ed98" />
+By pressing down on the right stick (gamepad), or - & + (wiimote), or z & start (gamecube) you can open the menu for extra options.
+
+<details>
+
+<summary> Extra Menu </summary>
+
+Pressing left on Aroma takes a screenshot. I accidentally turned off the sharpness at the same time as taking a screenshot, so don't mind the fps drop and blurriness.  
+  
+![Menu Screen](docs/pictures/Menu.jpg)
+  
+</details>
+
 
 
 <details>
@@ -17,7 +28,7 @@ You can use the GamePad, Wii Remotes (and Nunchuk), Classic and Pro Controllers,
 
 | Before | After |
 | ------------- | ------------- |
-| <img width="854" height="480" alt="Original_Graphics" src="https://github.com/user-attachments/assets/d8a778c4-d7ae-4fb4-a6ef-46bee735aa3a" /> | <img width="854" height="480" alt="Sharpened_graphics" src="https://github.com/user-attachments/assets/7ea9cf67-cc9b-478d-b93b-c646fde24660" /> |
+| ![Before Sharpness](docs/pictures/Original_Graphics.jpg) | ![After Sharpness](docs/pictures/Sharpened_graphics.jpg)  |
 
 </details>
 

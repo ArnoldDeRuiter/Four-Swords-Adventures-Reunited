@@ -4,7 +4,7 @@
 #   make CHECK=1    the app with extra tests: build/check/four-swords.wuhb
 #   make page       the setup page that makes the app from someone's own disc: ../private/setup/four-swords-setup.html
 #
-# docs/building.md says what it needs.
+# It needs devkitPro with devkitPPC and wut, and fsa-decomp, already built, in ../private/fsa-decomp.
 
 export DEVKITPRO ?= /opt/devkitpro
 export DEVKITPPC ?= $(DEVKITPRO)/devkitPPC

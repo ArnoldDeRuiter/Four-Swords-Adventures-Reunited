@@ -15,7 +15,7 @@
 4. Press **Write to the SD card** (in Chrome or Edge) and choose the card itself, not a folder on it. This takes a few minutes.
    In other browsers, press **Download as a zip** and unpack that onto the card. The zip doesn't include the game, so copy your
    ISO into `wiiu/apps/four-swords-reunited` too. It has to stay there, as the game is read from it while you play.
-5. Safetly edject, and put the card back into the Wii U, and open **Four Swords Adventures: Reunited**.
+5. Safely eject the card, put the card back into the Wii U, and open **Four Swords Adventures: Reunited**.
 
 When there's a new version, do the same again. An ISO that's already on the card can stay. Your saved games will carry over.
 
@@ -40,7 +40,7 @@ player 1, port 2 is player 2, and so on. You can plug them in and out while play
 
 ## Options
 
-A click on the right stick of a GamePad or Pro Controller does it. Press + and − together on any Wiimote to open the options (Start and Z on a GameCube controller). The game stands still meanwhile, and every controller works in the menu. Up and
+To open the options, click the right stick of a GamePad or Pro Controller, or press + and − together on any controller (Start and Z on a GameCube controller). The game stands still meanwhile, and every controller works in the menu. Up and
 down choose a line, A changes it, and B closes the options (2 and 1 on a sideways Wii Remote). The app remembers your choices.
 
 | Option | What it does |

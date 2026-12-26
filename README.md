@@ -4,10 +4,10 @@
 
 ![Four players in Shadow Battle](docs/pictures/shadow-battle.jpg)
 
-The game is on the left of the TV, with each player's GBA screen is next to it. When someone walks into a house or a cave, they show
+The game is on the left of the TV, with each player's GBA screen next to it. When someone walks into a house or a cave, they show
 up on their own little screen, like they did on a real GBA. If player 1 uses the GamePad, their GBA screen is on the GamePad. These screens will also adjust size as needed. If only 1 person is inside, their GBA screen grows in size!
 
-You can use the GamePad, Wii Remotes (and Nunchuk), Classic and Pro Controllers, or GameCube controllers with a USB adapter, and mix them. Going to see if I can get the OG GBA working soon. Only the GBAs are emulated. These controllers also have working speakers (not perfect but atleast adjustable) and rumble (for the controllers that can).
+You can use the GamePad, Wii Remotes (and Nunchuk), Classic and Pro Controllers, or GameCube controllers with a USB adapter, and mix them. Going to see if I can get the OG GBA working soon. Only the GBAs are emulated. The Wii Remotes and the GamePad also play the GBA sounds on their speakers (not perfect but at least adjustable on the Wii Remotes), and there's rumble (for the controllers that can).
 
 By pressing down on the right stick (gamepad), or - & + (wiimote), or z & start (gamecube) you can open the menu for extra options.
 
@@ -43,7 +43,7 @@ None of those are included here, and you shouldn't ask for them.
 To play, download `four-swords-setup.html` from the [latest release](../../releases/latest) and open it in a browser. The
 [player's guide](docs/playing.md) has the setup steps.
 
-This method has only been tested on my own WiiU, and with Firefox and Brave so please let me know if there is any trouble. This was also done with Linux Mint 27, but I doubt the OS would matter.
+This method has only been tested on my own Wii U, and with Firefox and Brave so please let me know if there is any trouble. This was also done with Linux Mint 27, but I doubt the OS would matter.
 
 <details>
 <summary> More Screenshots </summary>

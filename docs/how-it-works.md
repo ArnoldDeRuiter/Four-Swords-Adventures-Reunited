@@ -55,5 +55,5 @@ the next frame back for a moment if they haven't answered yet or the game would 
 
 ## The setup page
 
-The finished app contains the game's code, so it can't be shared. `setup/make_setup_page.py` takes that out again. The page only knows whether it comes from the disc or not. In someone's browser it reads the missing words from
+The finished app contains the game's code, so it can't be shared. `setup/make_setup_page.py` takes that out again. For each part of the app, the page only knows whether it comes from the disc or not. In someone's browser it reads the missing words from
 their own disc, and a checksum proves that the app is exactly the one that was built. Icons are made from the disc's title movie.

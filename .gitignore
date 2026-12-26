@@ -1,0 +1,5 @@
+# The game's own code and files, and whatever is built with them. None of this may be shared
+/private/
+/app/build/
+/gba/build-wiiu/
+__pycache__/

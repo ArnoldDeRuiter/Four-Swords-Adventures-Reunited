@@ -1,0 +1,31 @@
+# The app's style: clang-format -i source/*/*.cpp source/*/*.h (not screen.c and gfx_heap.h, which are from wut)
+BasedOnStyle: LLVM
+Standard: c++20
+IndentWidth: 4
+AccessModifierOffset: -4
+ColumnLimit: 140
+SortIncludes: Never
+PointerAlignment: Right
+BreakBeforeBraces: Custom
+BraceWrapping: { BeforeElse: true, BeforeCatch: true, AfterFunction: false }
+AllowShortFunctionsOnASingleLine: All
+AllowShortIfStatementsOnASingleLine: AllIfsAndElse
+AllowShortLoopsOnASingleLine: true
+AllowShortBlocksOnASingleLine: Never
+AllowShortCaseLabelsOnASingleLine: true
+AllowShortLambdasOnASingleLine: All
+IndentCaseLabels: true
+AlignOperands: DontAlign
+AlignAfterOpenBracket: DontAlign
+ContinuationIndentWidth: 4
+AlignTrailingComments: false
+AlignEscapedNewlines: DontAlign
+ReflowComments: false
+Cpp11BracedListStyle: false
+SpaceAfterTemplateKeyword: true
+AlwaysBreakTemplateDeclarations: No
+MaxEmptyLinesToKeep: 1
+KeepEmptyLinesAtTheStartOfBlocks: false
+NamespaceIndentation: All
+FixNamespaceComments: false
+StatementMacros: [NOTHING, WRITTEN]

@@ -1,0 +1,33 @@
+#!/usr/bin/env python3
+"""Makes app/source/graphics/letters.bin, the letters of the options menu and the messages, from a font:
+
+    setup/make_letters.py <font.ttf>
+
+Needs Pillow. The file is in the repository, so this is only for another font or size. For each size it has the height, then
+for each character: where its dots start, how far to the right they are, their width, and how far to go for the next one.
+tv.cpp reads it."""
+import struct
+import sys
+from pathlib import Path
+from PIL import Image, ImageDraw, ImageFont
+
+SIZES = 34, 25
+CHARACTERS = [chr(c) for c in range(32, 127)] + ['\u2039', '\u203a']  # tv.cpp has the two arrows as 127 and 128
+
+tables, dots = b'', b''
+table_size = len(SIZES) * (4 + 8 * len(CHARACTERS))
+for size in SIZES:
+    font = ImageFont.truetype(sys.argv[1], size, layout_engine=ImageFont.Layout.BASIC)
+    height = sum(font.getmetrics())
+    tables += struct.pack('>I', height)
+    for character in CHARACTERS:
+        left, _, right, _ = font.getbbox(character)
+        width = max(0, right - left)
+        picture = Image.new('L', (max(1, width), height))
+        ImageDraw.Draw(picture).text((-left, 0), character, 255, font)
+        tables += struct.pack('>IbBBx', table_size + len(dots), left, width, round(font.getlength(character)))
+        dots += picture.tobytes() if width else b''
+assert len(tables) == table_size
+out = Path(__file__).parent.parent / 'app/source/graphics/letters.bin'
+out.write_bytes(tables + dots)
+print(out, out.stat().st_size, 'bytes')

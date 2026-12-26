@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Four Swords Adventures: Reunited - setup</title>
+<style>
+/* style.css */
+</style>
+</head>
+<body>
+<main>
+    <header>
+        <h1>Four Swords Adventures: Reunited</h1>
+        <p>This page prepares your own copy of <em>The Legend of Zelda: Four Swords Adventures</em> for your Wii&nbsp;U, with everyone's Game Boy Advance screen on the TV.
+           Everything happens on this computer. Nothing is uploaded.</p>
+    </header>
+
+    <section class="need">
+        <h2>What you need</h2>
+        <ul>
+            <li>A Wii U with the <strong>Aroma</strong> environment, and its SD card</li>
+            <li>A disc image (<strong>.iso</strong>) of your own US copy of Four Swords Adventures</li>
+            <li>The <strong>BIOS file of your own Game Boy Advance</strong> (16 KB, often called <code>gba_bios.bin</code>)</li>
+        </ul>
+    </section>
+
+    <section class="step" id="step-game">
+        <h2><span>1</span> Choose the game</h2>
+        <label class="pick"><input type="file" id="game"><b>Choose the ISO file</b><i id="game-says">Nothing chosen yet</i></label>
+    </section>
+
+    <section class="step" id="step-bios">
+        <h2><span>2</span> Choose the GBA BIOS</h2>
+        <label class="pick"><input type="file" id="bios"><b>Choose the BIOS file</b><i id="bios-says">Nothing chosen yet</i></label>
+    </section>
+
+    <section class="step" id="step-look">
+        <h2><span>3</span> The icon <small>(optional)</small></h2>
+        <p>The icon is made from your disc. You can use a picture of your own instead.</p>
+        <div class="look"><canvas id="icon" width="128" height="128"></canvas><canvas id="tv" width="256" height="144"></canvas>
+            <label class="pick small"><input type="file" id="own" accept="image/*"><b>Use my own picture</b></label></div>
+    </section>
+
+    <section class="step" id="step-make">
+        <h2><span>4</span> Put it on the SD card</h2>
+        <div class="ways">
+            <div id="way-card"><button id="to-card" disabled>Write to the SD card</button>
+                <p>Choose the SD card itself when asked, not a folder on it. Copies the game too, which takes a few minutes. Your saved games stay as they are.</p></div>
+            <div><button id="to-zip" class="plain" disabled>Download as a zip</button>
+                <p><strong>The zip doesn't include the game.</strong> Unpack it onto the SD card, then copy your ISO into <code>wiiu/apps/four-swords-reunited</code> yourself. It has to stay there, as the game is read from it while you play.</p></div>
+        </div>
+        <progress id="progress" max="1" value="0" hidden></progress>
+        <p id="says" role="status"></p>
+    </section>
+
+    <footer>
+        <p>Then put the card in the Wii U, start Aroma, and open <strong>Four Swords Adventures: Reunited</strong> from the Wii U Menu.</p>
+        <p>This page contains none of the game. It isn't made or supported by Nintendo.</p>
+    </footer>
+</main>
+<script>
+const PACKAGE = "PACKAGE";
+/* files.js */
+/* disc.js */
+/* app.js */
+/* pictures.js */
+/* page.js */
+</script>
+</body>
+</html>

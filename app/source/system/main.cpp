@@ -1,0 +1,196 @@
+// Four Swords Adventures on the Wii U: starts everything, runs the game, and closes when the HOME menu says so
+#include <csetjmp>
+#include <coreinit/thread.h>
+#include <padscore/kpad.h>
+#include <padscore/wpad.h>
+#include <proc_ui/procui.h>
+#include <whb/log.h>
+#include <whb/log_console.h>
+#include <whb/proc.h>
+#include <whb/sdcard.h>
+#include "adapter.h"
+#include "card.h"
+#include "choices.h"
+#include "commands.h"
+#include "crash.h"
+#include "disc.h"
+#include "folder.h"
+#include "gba.h"
+#include "draw.h"
+#include "tv.h"
+#include "log.h"
+#include "movies.h"
+#include "players.h"
+#include "report.h"
+#include "rumble.h"
+#include "sound.h"
+#include "gba-sound.h"
+#include "sound-chip.h"
+#include "system.h"
+#include "test-script.h"
+
+static jmp_buf closing; // The game never returns, so closing the app jumps out of it
+
+bool tick() {
+    // Under the HOME menu the screens belong to the system, and drawing anything would hang the console. So stay here until
+    // they're back, or until the app is closed
+    static bool away = false;
+    while (true) {
+        if (!WHBProcIsRunning()) {
+            noteStep("9 closing");
+            longjmp(closing, 1);
+        }
+        if (ProcUIInForeground()) break;
+        if (!away) noteStep("  HOME menu opened");
+        away = true;
+    }
+    if (graphicsFrames >= test.screensAwayAt) {
+        test.screensAwayAt = ~0u;
+        away = true;
+        note("Screens given back and taken again: %s", screenAway() ? "fine" : "failed");
+    }
+    if (away) {
+        drawAnew();
+        noteStep("  back from it");
+    }
+    const bool was = away;
+    away = false;
+    return was;
+}
+
+static void noteLeaving() {
+    // What happens between the HOME button and its menu, between the parts that do something then, in case one of them hangs
+    static const struct {
+        int order;
+        const char *step;
+    } steps[] = { { 1, "  HOME: the screens have to go" }, { 45, "  HOME: rumble stopped" }, { 60, "  HOME: sound stopped" },
+        { 110, "  HOME: graphics let go" } };
+    for (auto &s : steps)
+        ProcUIRegisterCallback(
+            PROCUI_CALLBACK_RELEASE,
+            [](void *step) -> uint32_t {
+                noteStep((const char *)step);
+                return 0;
+            },
+            (void *)s.step, s.order);
+}
+
+static void startSystem() {
+    WHBMountSdCard();
+    noteStep("1 card ready");
+    WHBProcInit();
+    noteStep("2 connected to the system");
+    KPADInit();
+    WPADEnableURCC(TRUE); // Pro Controllers
+    noteStep("3 Wii Remotes started");
+    startAdapter();
+    noteStep("4 GameCube adapter allowed");
+    startLog();
+}
+
+static const char *findFiles() {
+    // What's wrong with the files that people have to bring themselves, or null
+    if (const char *problem = openDisc()) return problem;
+    FILE *bios = fopen(APP_FOLDER "gba_bios.bin", "rb");
+    if (!bios) return "There's no gba_bios.bin on the SD card.";
+    fseek(bios, 0, SEEK_END);
+    long size = ftell(bios);
+    fclose(bios);
+    return size == 16384 ? nullptr : "gba_bios.bin isn't a GBA BIOS. That is exactly 16 KB.";
+}
+
+static void showProblem(const char *problem) {
+    // On the TV and the GamePad, until the app is closed from the HOME menu
+    WHBLogConsoleInit();
+    WHBLogConsoleSetColor(0x20304000);
+    note("%s", problem);
+    WHBLogPrint("");
+    WHBLogPrint("The app's folder on the SD card is wiiu/apps/four-swords-reunited.");
+    WHBLogPrint("It has to contain your ISO of the game and gba_bios.bin.");
+    WHBLogPrint("Press the HOME button to close this.");
+    while (WHBProcIsRunning()) {
+        WHBLogConsoleDraw();
+        OSSleepTicks(OSMillisecondsToTicks(50));
+    }
+    WHBLogConsoleFree();
+}
+
+static bool startParts() {
+    watchForCrashes();
+    noteStep("5 files found");
+    if (!startDrawing(gx)) {
+        note("The graphics couldn't start");
+        return false;
+    }
+    noteStep("6 graphics started");
+    readTestScript();
+    readChoices();
+    drawSharp(choices.sharp);
+    showSpeed = choices.showSpeed;
+#ifdef CHECK_PICTURES
+    if (test.replays) replayPictures(test.replays);
+#endif
+    startRumble();
+    noteLeaving();
+    startCard();
+    startMovies();
+    if (!startSound(soundMemory())) note("The sound couldn't start");
+    else startGbaSound();
+    if (gbaPorts)
+        if (const char *wrong = startGbas(APP_FOLDER "gba_bios.bin")) note("%s", wrong);
+    if (!setUpGame()) return false;
+    startReports();
+    noteStep("7 game loaded, starting it");
+    return true;
+}
+
+// In this order, as anything else might hang the console
+static void stopControllers() {
+    stopRumble();
+    stopAdapter();
+    KPADShutdown();
+    noteStep("13 controllers let go");
+}
+
+static void stopParts() {
+    stopReports();
+    noteStep("  reports stopped");
+    stopGbas();
+    noteStep("10 GBAs stopped");
+    stopMovies();
+    stopCard();
+    noteStep("11 save written");
+    stopGbaSound();
+    stopSound();
+    noteStep("12 sound stopped");
+    stopControllers();
+    stopDrawing();
+    noteStep("  graphics stopped");
+    stopWatching(); // Last, so that a crash in any of these gets reported
+}
+
+static void stopSystem() {
+    noteStep("14 closed");
+    WHBUnmountSdCard();
+    WHBProcShutdown();
+}
+
+int main(int, char **) {
+    startSystem();
+    if (const char *problem = findFiles()) {
+        showProblem(problem);
+        stopControllers();
+        stopSystem();
+        return 0;
+    }
+    if (!setjmp(closing)) {
+        if (startParts()) runGame();
+        while (true) { // Something couldn't start. The log says what
+            tick();
+            OSSleepTicks(OSMillisecondsToTicks(16));
+        }
+    }
+    stopParts();
+    stopSystem();
+    return 0;
+}

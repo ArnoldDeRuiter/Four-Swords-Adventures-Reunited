@@ -1,0 +1,31 @@
+// What the TV and the GamePad show: the game, everyone's GBA screen beside it, and messages
+#pragma once
+#include <cstdint>
+#include <gx2/texture.h>
+struct PartOf {
+    const GX2Texture *texture;
+    float x0, y0, x1, y1;
+}; // From 0 to 1
+void showOnScreens(const PartOf &game);
+bool roomOnScreens(); // Whether showOnScreens wouldn't have to wait
+void refreshGbas(); // Shows the GBA screens in use without a new picture of the game
+void showMessage(const char *first, const char *second, int seconds, int player = -1); // On the TV for a while. Players from 0
+
+// The options menu, over the picture on both screens
+const int MENU_LINES = 6;
+struct MenuLine {
+    const char *name, *value;
+    int level, most; // Shown as a bar if there's no value
+};
+void showMenu(const MenuLine *lines, int count, int chosen); // With every picture from now on
+void hideMenu();
+void refreshMenu(); // Draws it over the last picture, unless the chip is still busy with that
+
+void saveGbaScreens(const char *path);
+
+extern bool showSpeed; // Pictures a second, in the corner
+extern bool gamepadIsFirst; // Player 1 plays with the GamePad, so it shows their GBA
+extern uint32_t playersThere; // Who has a controller, a bit each. The others' GBA screens are only shown while they're in use
+extern bool padOnTv; // For tests, as an emulator shows only the TV: the GamePad's picture in a corner
+extern uint32_t gbaRefreshes, gbaShown[4], gbaRepeated[4],
+    gbaMissed[4]; // Pictures with a GBA in use, and those with the same as before or with one left out

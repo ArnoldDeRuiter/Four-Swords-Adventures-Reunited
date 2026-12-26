@@ -1,0 +1,116 @@
+#include "ports.h"
+#include "game-names.h"
+#include "gba.h"
+#include "system.h"
+#include "test-script.h"
+#include <algorithm>
+#include <cstring>
+#include <vpad/input.h>
+
+typedef void (*PortCallback)(uint32_t port, uint32_t problems, uint32_t *context);
+static struct {
+    uint8_t *to;
+    uint32_t size;
+    PortCallback done;
+} asked[4]; // What the game waits to hear
+static uint32_t answered = 0; // Ports, a bit each
+
+void checkPorts() {
+    if (!gbaPorts) return;
+    if (uint32_t ports = gbaDone()) {
+        answered |= ports;
+        raiseInterrupt(PORTS);
+    }
+}
+
+void answerPorts(uint32_t *context) {
+    const uint32_t NO_ANSWER = 8;
+    for (uint32_t i = 0; i < 4; i++)
+        if (answered >> i & 1) {
+            answered &= ~(1u << i);
+            PortCallback done = asked[i].done;
+            asked[i].done = nullptr; // The game may ask the next thing right away
+            uint32_t problems = gbaAnswer(i, asked[i].to, asked[i].size) ? 0 : NO_ANSWER;
+            if (done) done(i, problems, context);
+        }
+}
+
+bool portsWait() { return asked[0].done || asked[1].done || asked[2].done || asked[3].done; }
+
+bool gbasBusy() {
+    for (uint32_t i = 0; i < 4; i++) {
+        const uint8_t *channel = (uint8_t *)gameAddress(at::gbaChannels) + i * 0xE0;
+        const bool swapping = channel[0xD1], linked = *(uint32_t *)(channel + 0x20) == 10;
+        if ((gbasPlugged >> i & 1) && swapping && linked) return true;
+    }
+    return false;
+}
+
+// Without GBAs the GamePad is a GameCube controller: buttons, two sticks and two triggers, then an error if there's none
+static const int CONTROLLER = 12;
+static const uint8_t NO_CONTROLLER = 0xFF;
+enum { PAD_R = 0x20, PAD_L = 0x40 };
+static void readControllers(uint8_t *status) {
+    memset(status, 0, CONTROLLER * 4);
+    for (int i = 1; i < 4; i++) status[i * CONTROLLER + 10] = NO_CONTROLLER;
+    if (gbaPorts & 1) {
+        status[10] = NO_CONTROLLER;
+        return;
+    }
+
+    static VPADStatus pad = {};
+    VPADReadError error;
+    VPADStatus now;
+    if (VPADRead(VPAD_CHAN_0, &now, 1, &error) > 0 && error == VPAD_READ_SUCCESS) pad = now;
+    else if (error == VPAD_READ_INVALID_CONTROLLER) memset(&pad, 0, sizeof(pad));
+
+    static const uint32_t names[][2] = { { VPAD_BUTTON_LEFT, 1 }, { VPAD_BUTTON_RIGHT, 2 }, { VPAD_BUTTON_DOWN, 4 }, { VPAD_BUTTON_UP, 8 },
+        { VPAD_BUTTON_ZR, 0x10 }, { VPAD_BUTTON_R, PAD_R }, { VPAD_BUTTON_L, PAD_L }, { VPAD_BUTTON_A, 0x100 }, { VPAD_BUTTON_B, 0x200 },
+        { VPAD_BUTTON_X, 0x400 }, { VPAD_BUTTON_Y, 0x800 }, { VPAD_BUTTON_PLUS, 0x1000 } };
+    TestPress pressed = testPress(0);
+    uint32_t buttons = pressed.buttons;
+    for (auto &n : names)
+        if (pad.hold & n[0]) buttons |= n[1];
+    auto stick = [](float v, int more = 0) { return std::clamp(int(v * 100) + more, -100, 100); };
+    *(uint16_t *)status = buttons;
+    status[2] = stick(pad.leftStick.x, pressed.x);
+    status[3] = stick(pad.leftStick.y, pressed.y);
+    status[4] = stick(pad.rightStick.x);
+    status[5] = stick(pad.rightStick.y);
+    status[6] = buttons & PAD_L ? 255 : 0;
+    status[7] = buttons & PAD_R ? 255 : 0;
+}
+
+extern "C" {
+uint32_t game_PADInit() { return 1; }
+uint32_t game_PADReset(uint32_t) { return 1; }
+uint32_t game_PADRecalibrate(uint32_t) { return 1; }
+uint32_t game___PADDisableRecalibration(uint32_t) { return 0; }
+void game_PADSetAnalogMode() {}
+uint32_t game_PADRead(uint8_t *status) {
+    onOurStack(readControllers, status);
+    return 0x80000000; // The first can rumble
+}
+
+uint32_t game_SIProbe(uint32_t port) {
+    const uint32_t GBA = 0x40000, CONTROLLER_THERE = 0x09000000, NOTHING_THERE = 8;
+    if (gbasPlugged >> port & 1) return GBA;
+    return port ? NOTHING_THERE : CONTROLLER_THERE;
+}
+void game_SIGetTypeAsync(uint32_t port, void (*done)(uint32_t, uint32_t)) { done(port, game_SIProbe(port)); }
+uint32_t game_SITransfer(
+    uint32_t port, const uint8_t *command, uint32_t size, uint8_t *to, uint32_t room, PortCallback done, uint64_t delay) {
+    if (!(gbasPlugged >> port & 1) || asked[port].done) return 0;
+    asked[port] = { to, room, done };
+    onOurStack(gbaSend, port, command, size, uint32_t(delay * 4000000 / BUS_SPEED)); // In microseconds
+    return 1;
+}
+
+void game___GBAX02(uint32_t port, const uint8_t *challenge) {
+    // The sound chip worked out the keys for sending a program to a GBA
+    uint32_t *gba = &gameWord(at::__GBA + port * 0x100), *boot = gba + 16, *keys = (uint32_t *)gba[62], second;
+    keys[8] = gbaKey(challenge, boot[0], boot[1], boot[3], &second);
+    keys[9] = second;
+    game(at::__GBAX01, port, 0u); // Goes on with the sending
+}
+}

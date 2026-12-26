@@ -1,0 +1,84 @@
+// GameCube controllers through a USB adapter: what its reports mean, and which controller plays as which player.
+// Nothing here needs the console
+#pragma once
+#include <cstdint>
+#include <cstdlib>
+#include <algorithm>
+
+static const int ADAPTER_REPORT = 37; // 0x21, then nine bytes for each port
+
+struct GameCubePort {
+    bool there = false;
+    int center[2], rest[2]; // Where the sticks and triggers are when let go, taken when it's plugged in
+    uint16_t keys = 0; // GBA keys: A, B, Select, Start, Right, Left, Up, Down, R, L from bit 0
+
+    void read(const uint8_t *b) {
+        // Bits 4 and 5 say there's a controller, with a wire or without
+        if (!(b[0] & 0x30)) {
+            there = false;
+            keys = 0;
+            return;
+        }
+        if (!there) {
+            there = true;
+            // One held while it's plugged in would be off by that much for good
+            for (int i = 0; i < 2; i++) center[i] = abs(b[3 + i] - 128) < 40 ? b[3 + i] : 128, rest[i] = b[7 + i] < 70 ? b[7 + i] : 35;
+        }
+        uint32_t k = 0;
+        if (b[1] & 0x01) k |= 1 << 0; // A
+        if (b[1] & 0x02) k |= 1 << 1; // B
+        if (b[2] & 0x02) k |= 1 << 2; // Z is Select
+        if (b[2] & 0x01) k |= 1 << 3; // Start
+        if (b[1] & 0x20) k |= 1 << 4;
+        if (b[1] & 0x10) k |= 1 << 5;
+        if (b[1] & 0x80) k |= 1 << 6;
+        if (b[1] & 0x40) k |= 1 << 7;
+        // The triggers count well before their click at the end
+        if ((b[2] & 0x04) || b[8] > rest[1] + 60) k |= 1 << 8;
+        if ((b[2] & 0x08) || b[7] > rest[0] + 60) k |= 1 << 9;
+        if (!(k & 0xF0)) {
+            // The stick as eight equal directions
+            int x = b[3] - center[0], y = b[4] - center[1], most = std::max(abs(x), abs(y));
+            if (x * x + y * y > 35 * 35) {
+                if (abs(x) * 1000 > most * 414) k |= x > 0 ? 1 << 4 : 1 << 5;
+                if (abs(y) * 1000 > most * 414) k |= y > 0 ? 1 << 6 : 1 << 7;
+            }
+        }
+        keys = k;
+    }
+};
+
+// Wii Remotes are controllers 0-3 and GameCube ports 4-7. A port is always the player with its own number; port 1 shares
+// player 1 with the GamePad if that plays. A remote keeps its player once it has one, also while it sleeps, unless a
+// GameCube controller comes for it
+struct Seats {
+    int player[8] = { -1, -1, -1, -1, -1, -1, -1, -1 };
+    int first = 1; // The first player a remote may be: 1 if the GamePad is player 1
+
+    void clear(int from) {
+        first = from;
+        for (int &p : player) p = -1;
+    }
+    // Returns if a GameCube controller just got its player
+    bool update(const bool *connected) {
+        bool arrived = false;
+        for (int i = 4; i < 8; i++) {
+            if (connected[i] && player[i] < 0) arrived = true;
+            player[i] = connected[i] ? i - 4 : -1;
+        }
+        for (int i = 0; i < 4; i++) {
+            if (!connected[i] || (player[i] >= 0 && !connected[4 + player[i]])) continue;
+            int owner[4];
+            for (int p = 0; p < 4; p++) owner[p] = connected[4 + p] ? 4 + p : -1;
+            for (int k = 0; k < 4; k++)
+                if (k != i && player[k] >= 0 && owner[player[k]] < 0) owner[player[k]] = k;
+            int want = i + first, to = want < 4 && owner[want] < 0 ? want : -1; // Its own number if it can
+            for (int p = first; p < 4 && to < 0; p++)
+                if (owner[p] < 0) to = p;
+            for (int p = first; p < 4 && to < 0; p++)
+                if (!connected[owner[p]]) player[owner[p]] = -1, to = p; // Or one whose remote is off
+            if (to >= 0) player[i] = to; // Else it goes on sharing its player, if it had one
+        }
+        return arrived;
+    }
+};

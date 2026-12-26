@@ -11,13 +11,13 @@
 
 1. Put the Wii U's SD card in your computer.
 2. Open `four-swords-setup.html` in a browser. It works without the internet, and nothing leaves your computer.
-3. Choose your ISO and your BIOS file. The page says right away if one of them isn't the right one.
+3. Choose your ISO and your BIOS file. The page will notify you right away if one of them isn't the right one.
 4. Press **Write to the SD card** (in Chrome or Edge) and choose the card itself, not a folder on it. This takes a few minutes.
    In other browsers, press **Download as a zip** and unpack that onto the card. The zip doesn't include the game, so copy your
    ISO into `wiiu/apps/four-swords-reunited` too. It has to stay there, as the game is read from it while you play.
-5. Put the card back, start the Wii U with Aroma, and open **Four Swords Adventures: Reunited**.
+5. Safetly edject, and put the card back into the Wii U, and open **Four Swords Adventures: Reunited**.
 
-When there's a new version, do the same again. An ISO that's already on the card can stay. Your saved games stay.
+When there's a new version, do the same again. An ISO that's already on the card can stay. Your saved games will carry over.
 
 ## Controllers
 
@@ -25,10 +25,10 @@ The GamePad is player 1, and Wii Remotes 1 to 3 are players 2 to 4. Everyone can
 
 In the options, choose what player 1 uses.
 
-GameCube controllers work with Nintendo's USB adapter, and with others that have a Wii U mode. Plug in both of its cables. Port 1 is
-player 1, port 2 is player 2, and so on. You can plug them in and out while playing.
+GameCube controllers work with Nintendo's USB adapter, and with cheaper ones that have a Wii U mode. Plug in both of its cables. Port 1 is
+player 1, port 2 is player 2, and so on. You can plug them in and out while playing, the screens will adjust in real time.
 
-| Game Boy Advance | GamePad, Pro and Classic Controller | Wii Remote, sideways | Wii Remote and Nunchuk | GameCube controller |
+| Game Boy Advance | GamePad, Pro and Classic Controller | Wiimote, sideways | Wii Remote and Nunchuk | GameCube controller |
 | --- | --- | --- | --- | --- |
 | Move | D-pad or left stick | D-pad | Stick or D-pad | Stick or D-pad |
 | A | A | 2 | A | A |
@@ -40,8 +40,7 @@ player 1, port 2 is player 2, and so on. You can plug them in and out while play
 
 ## Options
 
-**Press + and − together** on any controller to open the options (**Start and Z** on a GameCube controller). A click on the right
-stick of a GamePad or Pro Controller does it too. The game stands still meanwhile, and every controller works in the menu. Up and
+A click on the right stick of a GamePad or Pro Controller does it. Press + and − together on any Wiimote to open the options (Start and Z on a GameCube controller). The game stands still meanwhile, and every controller works in the menu. Up and
 down choose a line, A changes it, and B closes the options (2 and 1 on a sideways Wii Remote). The app remembers your choices.
 
 | Option | What it does |
@@ -79,5 +78,5 @@ console off**, and close the app from the HOME menu rather than with the power b
 | "There's no gba_bios.bin on the SD card" | Copy your BIOS file there, with exactly that name |
 | The app isn't in the Wii U Menu | Check that Aroma is running, and that `four-swords.wuhb` is in `wiiu/apps/four-swords-reunited` |
 | A controller doesn't do anything | Look at "Player 1 uses" in the options |
-| A GameCube adapter does nothing | Set its switch to Wii U, and plug in both of its cables |
+| A GameCube adapter does nothing | Set its switch to Wii U, and plug in both of its cables, make sure it is plugged into the correct port |
 | The app stops with a text that starts with CRASH | Take a photo of it, and keep `crash.txt` and `boot-log.txt` from the app's folder |

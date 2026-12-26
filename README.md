@@ -1,13 +1,13 @@
 # Four Swords Adventures: Reunited
 
-*The Legend of Zelda: Four Swords Adventures* on the GameCube is hard to play because: you need four people, four Game Boy Advances and four link cables. It was hard enough to do 15-20 years ago. This gets it running on a Wii U with none of that.
+*The Legend of Zelda: Four Swords Adventures* on the GameCube is hard to play: you need four people, four Game Boy Advances and four link cables. It was hard enough to do 15-20 years ago. This gets it running on a Wii U with none of that.
 
 ![Four players in Shadow Battle](docs/pictures/shadow-battle.jpg)
 
 The game is on the left of the TV, with each player's GBA screen is next to it. When someone walks into a house or a cave, they show
 up on their own little screen, like they did on a real GBA. If player 1 uses the GamePad, their GBA screen is on the GamePad. These screens will also adjust size as needed. If only 1 person is inside, their GBA screen grows in size!
 
-You can use the GamePad, Wii Remotes (and Nunchuk), Classic and Pro Controllers, or GameCube controllers with a USB adapter, and mix them. Going to see if I can get the OG GBA working too, soon. Only the GBAs are emulated. These controllers also have working speakers (not perfect but atleast adjustable) and rumble (for the controllers that can).
+You can use the GamePad, Wii Remotes (and Nunchuk), Classic and Pro Controllers, or GameCube controllers with a USB adapter, and mix them. Going to see if I can get the OG GBA working soon. Only the GBAs are emulated. These controllers also have working speakers (not perfect but atleast adjustable) and rumble (for the controllers that can).
 
 By pressing down on the right stick (gamepad), or - & + (wiimote), or z & start (gamecube) you can open the menu for extra options.
 
@@ -15,7 +15,7 @@ By pressing down on the right stick (gamepad), or - & + (wiimote), or z & start 
 
 <summary> Extra Menu </summary>
 
-Pressing left on Aroma takes a screenshot. I accidentally turned off the sharpness at the same time as taking a screenshot, so don't mind the fps drop and blurriness.  
+The game pauses while the menu is open, don't mind the fps drop.
   
 ![Menu Screen](docs/pictures/Menu.jpg)
   
@@ -45,6 +45,19 @@ To play, download `four-swords-setup.html` from the [latest release](../../relea
 
 This method has only been tested on my own WiiU, and with Firefox and Brave so please let me know if there is any trouble. This was also done with Linux Mint 27, but I doubt the OS would matter.
 
+<details>
+<summary> More Screenshots </summary>
+
+![Waterfall](docs/pictures/Waterfall-stability.jpg)
+
+![Grass on fire](docs/pictures/Fire-big.jpg)
+
+![Reading a sign in a cave](docs/pictures/Cave.jpg)
+
+![One player in a cave](docs/pictures/One-in-a-cave.jpg)
+
+</details>
+
 
 | Folder | What's in it |
 | --- | --- |
@@ -55,7 +68,6 @@ This method has only been tested on my own WiiU, and with Firefox and Brave so p
 | `private/` | Your own disc, its code, saves and test results. **Never share this folder** |
 
 - [How it works](docs/how-it-works.md)
-- [Building it](docs/building.md)
 
 
 ## License

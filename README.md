@@ -11,7 +11,7 @@ You can use the GamePad, Wii Remotes (and Nunchuk), Classic and Pro Controllers,
 
 3DS, N3DS and 2DS support has been added!
 
-By pressing down on the right stick (gamepad), or - & + (wiimote), or z & start (gamecube) you can open the menu for extra options.
+By pressing down on the right stick (gamepad), or - & + (wiimote), or z & start (gamecube), or start & select (3DS) you can open the menu for extra options.
 
 <details>
 

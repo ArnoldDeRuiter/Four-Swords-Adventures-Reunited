@@ -7,7 +7,9 @@
 The game is on the left of the TV, with each player's GBA screen next to it. When someone walks into a house or a cave, they show
 up on their own little screen, like they did on a real GBA. If player 1 uses the GamePad, their GBA screen is on the GamePad. These screens will also adjust size as needed. If only 1 person is inside, their GBA screen grows in size!
 
-You can use the GamePad, Wii Remotes (and Nunchuk), Classic and Pro Controllers, or GameCube controllers with a USB adapter, and mix them. Going to see if I can get the OG GBA working soon. Only the GBAs are emulated. The Wii Remotes and the GamePad also play the GBA sounds on their speakers (not perfect but at least adjustable on the Wii Remotes), and there's rumble (for the controllers that can).
+You can use the GamePad, Wii Remotes (and Nunchuk), Classic and Pro Controllers, or GameCube controllers with a USB adapter, and mix them. Only the GBAs are emulated. The Wii Remotes and the GamePad also play the GBA sounds on their speakers (not perfect but at least adjustable on the Wii Remotes), and there's rumble (for the controllers that can).
+
+3DS, N3DS and 2DS support has been added!
 
 By pressing down on the right stick (gamepad), or - & + (wiimote), or z & start (gamecube) you can open the menu for extra options.
 

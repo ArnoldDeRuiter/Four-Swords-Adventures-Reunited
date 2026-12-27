@@ -6,6 +6,7 @@
 - A disc image (`.iso`) of your own **US** copy of the game. It says `G4SE01` at its start
 - The **BIOS file of your own Game Boy Advance**, `gba_bios.bin`. It's exactly 16 KB
 - The setup page, `four-swords-setup.html`
+- If you like: a Nintendo 3DS or 2DS with **custom firmware**, for each player who wants to use one
 
 ## Setting it up
 
@@ -46,11 +47,41 @@ down choose a line, A changes it, and B closes the options (2 and 1 on a sideway
 | Option | What it does |
 | --- | --- |
 | Picture | **Sharp** gives the pixel art crisp edges. **Original** is as smooth as on a GameCube |
-| Player 1 uses | **GamePad**: their GBA is on it. **Wii Remote**: remotes 1 to 4 are players 1 to 4. **GameCube**: port 1 of the adapter, and Wii Remotes 1 to 3 are players 2 to 4. With these two, player 1's GBA is on the TV |
+| Player 1 uses | **GamePad**: their GBA is on it. **Wii Remote**: remotes 1 to 4 are players 1 to 4. **GameCube**: port 1 of the adapter, and Wii Remotes 1 to 3 are players 2 to 4. With these two, player 1's GBA is on the TV. **Nintendo 3DS**: the first 3DS that joins. You can only choose this while the option Nintendo 3DS is on |
 | Rumble | **When hit**: only the player who is hit feels it. **Everyone**: explosions and the like too, for all. **Player 1 only**: the same, but only for player 1. The game's own options turn rumble off |
 | Remote sound | The short tunes of the GBAs on the Wii Remotes' speakers. If it's off, they're on the TV |
 | Remote volume | How loud that is. Connected remotes beep when you change it |
 | Show FPS | How fast the game runs, in a corner of the TV |
+| Nintendo 3DS | **On**: 3DS systems can join. It's off at first, and then nothing runs for it |
+
+## Playing with a Nintendo 3DS
+
+The Companion app turns a 3DS into a player's controller. The TV's picture is on the upper screen, and that player's GBA is on the
+lower one. The two consoles talk directly, so you don't need a router or the internet.
+
+1. Get the 3DS app from the same release as the setup page, in one of two forms:
+   - **For the HOME Menu**: copy `four-swords-companion.cia` to the 3DS's SD card and install it there with **FBI**. You can delete the file afterwards.
+   - **For the Homebrew Launcher**: put `four-swords-companion.3dsx` into the folder `3ds` on the 3DS's SD card.
+2. Start the game on the Wii U, open the options, and turn on **Nintendo 3DS**.
+3. On the 3DS, turn wireless on and open **Four Swords Adventures: Companion**. It finds the Wii U by itself.
+
+When there's a new version, update the Wii U and every 3DS. A new `.cia` replaces the old one when you install it.
+
+Each 3DS becomes the next free player, and their GBA isn't on the TV as long as the 3DS is connected. For player 1, set **Player 1 uses** to Nintendo 3DS. The buttons are the GBA's, the Circle Pad
+works like the D-pad, and Start and Select together open the options.
+
+| On the 3DS | What it does |
+| --- | --- |
+| X | Turns the TV's picture off and on. While it's off, the GBA is large on the upper screen |
+| Y | Shows how it runs, and two settings that you change by touching them |
+| Touching the GBA's picture | Fills the screen's width, or shows it at its real size |
+| TV Sound | The game's music and sounds on the 3DS. It's off at first, as it takes a little speed. Your GBA's own sounds always play |
+| FPS Limit | 30 or 60 of the TV's pictures a second. 60 is for the New 3DS and New 2DS, and looks a little less sharp |
+
+The picture gets less sharp for a moment when a lot moves or the connection is weak. Stay in the same room as the Wii U. The app
+remembers your settings.
+
+It has been tested with one Nintendo 3DS XL. Other models should work, and I'd like to hear how it goes.
 
 ## The screens
 
@@ -78,5 +109,8 @@ console off**, and close the app from the HOME menu rather than with the power b
 | "There's no gba_bios.bin on the SD card" | Copy your BIOS file there, with exactly that name |
 | The app isn't in the Wii U Menu | Check that Aroma is running, and that `four-swords.wuhb` is in `wiiu/apps/four-swords-reunited` |
 | A controller doesn't do anything | Look at "Player 1 uses" in the options |
+| The 3DS keeps looking for the Wii U | Start the game first, and turn on Nintendo 3DS in its options. Check that wireless is on, on the 3DS |
+| "The two apps don't match" on the 3DS | One of them is older. Get the setup page and the 3DS app from the same release |
+| The 3DS has no sound | Turn its volume up. If its list says "Sound: Not Possible", restart the 3DS and open the app again |
 | A GameCube adapter does nothing | Set its switch to Wii U, and plug in both of its cables, make sure it is plugged into the correct port |
 | The app stops with a text that starts with CRASH | Take a photo of it, and keep `crash.txt` and `boot-log.txt` from the app's folder |

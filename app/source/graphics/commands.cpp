@@ -92,7 +92,7 @@ static void copied(Gx &g) {
     if (skipping && drawAfterAll && !pictureLost) return; // runCommands starts it again
     graphicsFrames = graphicsFrames + 1;
     if (int number = pictureToSave()) pictureWanted = true, pictureNumber = number;
-    pictureNext = pictureToSave(1) && !pictureWanted;
+    pictureNext = pictureSavedAt(graphicsFrames + 1);
     if (drawCopy) drawCopy(g);
     if (skipping) skippedPictures++, refreshGbas();
     else if (!drawingOff) menuPictureShown();

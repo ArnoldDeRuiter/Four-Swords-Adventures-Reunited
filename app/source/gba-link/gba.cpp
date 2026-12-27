@@ -12,6 +12,7 @@
 #include <coreinit/time.h>
 #include "core.h"
 #include "gba-sound.h"
+#include "handhelds.h"
 #include "screen.h"
 
 static const int TURN = 1024, FRAME = 280896; // Cycles
@@ -163,6 +164,7 @@ void Player::showFrame() {
         fprintf(log, "picture %u %08X\n", (unsigned)stats.turns, (unsigned)sum);
     }
     screen.convert(frame);
+    showToHandhelds(port, frame);
     const bool look = screen.needsLook();
     if (look) screen.look(frame);
     core->gpu.freePicture(frame);

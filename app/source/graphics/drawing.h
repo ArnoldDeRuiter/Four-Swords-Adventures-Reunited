@@ -28,7 +28,7 @@ extern GX2ContextState *context;
 extern WHBGfxShaderGroup vertexGroup;
 extern GX2PixelShader *plainShader; // Shows a texture as it is
 extern GX2Sampler samplers[2][3][3]; // Smooth or not, then how it repeats in each direction
-GX2PixelShader *makeShader(const GxShaderKey &key);
+GX2PixelShader *makeShader(const GxShader &s);
 
 // --- Collecting vertices (batches.cpp) ---
 

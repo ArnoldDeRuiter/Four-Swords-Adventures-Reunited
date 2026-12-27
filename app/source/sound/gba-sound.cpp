@@ -14,11 +14,12 @@
 #include <sndcore2/device.h>
 #include <sndcore2/voice.h>
 #include "choices.h"
+#include "gamecube.h"
+#include "handhelds.h"
 #include "system.h"
 
 GbaSoundStats gbaSoundStats;
 
-static const int GAMEPAD = 8;
 // A GBA makes 280896 cycles' worth of samples for each of the TV's frames, a little more than 32768 a second
 static const float GBA_RATE = 280896 / 512.0f * 60000 / 1001;
 
@@ -279,6 +280,10 @@ void updateGbaSound(const int *controllers, bool quiet) {
         else if (choices.remoteSound && to >= 0 && to < 4 && (gbaSoundStats.speakers >> to & 1)) {
             while (played[i].count()) remotes[to].add(played[i].take());
             sent = true;
+        }
+        else if (to >= FIRST_3DS && handheldHears(to - FIRST_3DS)) {
+            speakers[i].stop();
+            while (played[i].count()) soundToHandheld(to - FIRST_3DS, played[i].take());
         }
         else speakers[i].play(played[i], to == GAMEPAD);
     }

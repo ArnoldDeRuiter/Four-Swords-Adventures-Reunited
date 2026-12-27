@@ -7,16 +7,18 @@
 #include "test-script.h"
 
 Choices choices;
+static Choices kept; // As they are in the file
 
 static const struct {
     const char *name;
     int Choices::*value;
-    const char *words[3];
+    const char *words[4];
 } lines[] = {
     { "picture", &Choices::sharp, { "original", "sharp" } },
-    { "player1", &Choices::playerOne, { "gamepad", "remote", "gamecube" } },
+    { "player1", &Choices::playerOne, { "gamepad", "remote", "gamecube", "3ds" } },
     { "rumble", &Choices::rumble, { "player1", "everyone", "whenhit" } },
     { "remotesound", &Choices::remoteSound, { "off", "on" } },
+    { "3ds", &Choices::handhelds, { "off", "on" } },
     { "fps", &Choices::showSpeed, { "off", "on" } },
 };
 
@@ -33,6 +35,7 @@ static bool oldFileSays(const char *path, const char *word) {
 void readChoices() {
     if (test.on) { // Tests say it themselves, so that they always go alike
         choices.sharp = test.sharp;
+        choices.handhelds = test.handheldAt != ~0u;
         return;
     }
     FILE *f = fopen(APP_FOLDER "choices.txt", "r");
@@ -45,17 +48,19 @@ void readChoices() {
     while (fscanf(f, "%19s %19s", name, word) == 2) {
         if (!strcmp(name, "remotevolume")) choices.remoteVolume = std::clamp(atoi(word), 1, MOST_VOLUME);
         for (auto &l : lines)
-            for (int i = 0; i < 3 && l.words[i]; i++)
+            for (int i = 0; i < 4 && l.words[i]; i++)
                 if (!strcmp(name, l.name) && !strcmp(word, l.words[i])) choices.*l.value = i;
     }
     fclose(f);
+    choices.check();
+    kept = choices;
 }
 
 void saveChoices() {
-    if (test.on) return;
+    if (test.on || !memcmp(&kept, &choices, sizeof(kept))) return; // The SD card needn't be written for nothing
     FILE *f = fopen(APP_FOLDER "choices.txt", "w");
     if (!f) return;
     for (auto &l : lines) fprintf(f, "%s %s\n", l.name, l.words[choices.*l.value]);
     fprintf(f, "remotevolume %d\n", choices.remoteVolume);
-    fclose(f);
+    if (!fclose(f)) kept = choices;
 }

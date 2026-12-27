@@ -15,6 +15,7 @@
 #include "folder.h"
 #include "crash.h"
 #include "log.h"
+#include "report.h"
 #include "system.h"
 
 Trail trail;
@@ -60,6 +61,12 @@ static int writeReport(int, void *) {
     int f = open(APP_FOLDER "crash.txt", O_WRONLY | O_CREAT | O_TRUNC, 0666);
     if (f >= 0) {
         write(f, text, length);
+        close(f);
+    }
+    int size;
+    const char *reports = waitingReports(size);
+    if (size && (f = open(APP_FOLDER "boot-watch.txt", O_WRONLY | O_CREAT | O_APPEND, 0666)) >= 0) {
+        write(f, reports, size);
         close(f);
     }
     return 0;

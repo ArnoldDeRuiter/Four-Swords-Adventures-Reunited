@@ -1,7 +1,6 @@
 #include "test-script.h"
 #include <algorithm>
 #include <cstring>
-#include <whb/proc.h>
 #include "adapter.h"
 #include "folder.h"
 #include "game-names.h"
@@ -49,7 +48,7 @@ static List<Action, 60> actions;
 static List<Watch, 24> watches;
 static List<Press, 1000> presses;
 static List<AdapterReport, 200> adapterReportsToMake;
-static List<uint32_t, 32> pictures;
+static List<uint32_t, 60> pictures;
 static List<uint32_t, 20> recordings; // Of what the GBAs draw
 static int picturesSaved = 0;
 static int roomX = -1, roomY = -1;
@@ -78,6 +77,7 @@ static void readLine(const char *line) {
         if (a - 1 < 4) adapterReportsToMake.add({ a - 1, frame, b, c, x, y });
     }
     else if (sscanf(line, "look %u", &frame) == 1) test.lookAt = frame;
+    else if (sscanf(line, "handheld %u", &frame) == 1) test.handheldAt = frame;
     else if (is("sharp")) test.sharp = true;
     else if (sscanf(line, "menu %u %59s", &frame, menuKeys) == 2) menuAt = frame;
     else if (sscanf(line, "rumble %u %u", &frame, &a) == 2) rumbleFrom = frame, rumbleFor = a;
@@ -256,7 +256,7 @@ void testGbas() {
     for (uint32_t &at : recordings)
         if (graphicsFrames >= at) at = ~0u, gbaRecord(APP_FOLDER);
     if (graphicsFrames >= captureAt) captureAt = ~0u, capture();
-    if (graphicsFrames >= quitAt) quitAt = ~0u, WHBProcStopRunning(); // As from the HOME menu
+    if (graphicsFrames >= quitAt) quitAt = ~0u, test.closes = true; // As from the HOME menu
 }
 
 TestPress testPress(uint32_t port) {
@@ -279,7 +279,7 @@ uint32_t testMenuKeys(bool open) {
         case 'D': return KEY_DOWN;
         case 'L': return KEY_LEFT;
         case 'H': test.screensAwayAt = 0; return 0; // The HOME menu
-        case 'Q': WHBProcStopRunning(); return 0; // Closed from there
+        case 'Q': test.closes = true; return 0; // Closed from there
     }
     return 0; // Any other letter only waits
 }
@@ -296,6 +296,11 @@ void capture() {
 
 int pictureToSave(uint32_t within) {
     return picturesSaved < pictures.count && graphicsFrames + within >= pictures.items[picturesSaved] ? picturesSaved + 1 : 0;
+}
+bool pictureSavedAt(uint32_t frame) {
+    for (uint32_t p : pictures)
+        if (p == frame) return true;
+    return false;
 }
 void pictureSaved() {
     if (++picturesSaved < pictures.count) return;

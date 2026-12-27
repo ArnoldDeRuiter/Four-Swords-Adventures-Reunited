@@ -22,6 +22,7 @@ All of this is in `app/source`.
 | `system/` | Starting and closing, the clock and interrupts, the disc, logs and tests | `interrupts.cpp` |
 | `graphics/` | Reads the graphics chip's commands and draws them with the Wii U's (GX2) | `commands.cpp`, then `draw.cpp` |
 | `gba-link/` | The four GBAs, and the game's link to them | `gba.cpp` |
+| `handhelds/` | Nintendo 3DS systems as players | `handhelds.cpp` |
 | `controllers/` | All controllers, and who plays with which | `players.cpp` |
 | `sound/` | Mixes the game's sounds, as its sound chip's program did, and plays the GBAs' tunes on the controllers | `sound.cpp` |
 | `movies/` | Decodes the game's movies, faster than its own code | `movie.h` |
@@ -52,6 +53,20 @@ the game goes on meanwhile. Here a thread on the first or third core does it, wh
 **The GBAs.** Each runs on a thread of its own: players 1 and 3 on the first processor core, players 2 and 4 on the third. The
 game and its drawing have the second. Every frame the game exchanges data with each GBA, and `interrupts.cpp` holds
 the next frame back for a moment if they haven't answered yet or the game would think the cable was pulled out.
+
+## The Companion app
+
+`handheld/` has the app for a Nintendo 3DS, and what both consoles use to talk to each other. They use the 3DS's local wireless, which
+the Wii U has too (`nn_uds`). It carries packets of up to 1478 bytes, about 1.2 MB a second, and a few percent of them get lost. So
+each part has its own way to deal with that.
+
+- **The GBA's screen** (`screen.h`): only the squares of 8 by 8 dots that changed. The 3DS says which it has, and the others go again.
+- **The TV's picture** (`tv.h`): 320 by 240 dots in 30 pieces, packed like a JPEG (`packer.h`, `picture.h`). Only pieces that changed are
+  sent. Packets are numbered, so a gap in the 3DS's answers shows early what got lost. A picture is shown once it's whole, so it never tears.
+- **Sound** (`sound.h`, `music.h`): the GBA's, and the TV's if the 3DS wants it. Everything is sent twice in different packets.
+
+A thread on the Wii U's first or third core does the talking, four times in each frame. The TV's picture is packed on both. The quality
+goes down when a lot moves, when the wireless is full, or when the 3DS can't keep up (`TvQuality`). While no 3DS can join, none of this runs.
 
 ## The setup page
 

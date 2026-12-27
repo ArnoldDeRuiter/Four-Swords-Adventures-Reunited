@@ -1,6 +1,6 @@
 // The GamePad is player 1 and the Wii Remotes the others, or the remotes are everyone and the GamePad only has the menu.
-// GameCube controllers in an adapter come before both (see Seats in gamecube.h). If player 1 has one of those by choice, their
-// GBA is on the TV, and the GamePad still plays along, in case the adapter isn't there
+// GameCube controllers in an adapter come before both (see Seats in gamecube.h). If player 1 has one of those by choice, or a
+// 3DS, their GBA is on the TV, and the GamePad still plays along, in case the adapter or the 3DS isn't there
 #include "players.h"
 #include <cstring>
 #include "adapter.h"
@@ -9,6 +9,7 @@
 #include "gamecube.h"
 #include "gba.h"
 #include "gba-sound.h"
+#include "handhelds.h"
 #include "menu.h"
 #include "rumble.h"
 #include "sound.h"
@@ -17,15 +18,14 @@
 #include "system.h"
 #include "test-script.h"
 
-static const int GAMEPAD = 8; // As a controller, after four remotes and four ports
 static Seats seats;
 static int lastUsed[4] = { -1, -1, -1, -1 }; // The controller that each player last pressed something on, which rumbles
 uint32_t buttonPresses[4];
 char seatText[100] = "";
 
 // What each controller holds down
-static uint32_t gamepad = 0, keys[8];
-static bool connected[8]; // Remotes, then the adapter's ports
+static uint32_t gamepad = 0, keys[CONTROLLERS];
+static bool connected[CONTROLLERS]; // Without the GamePad
 
 uint32_t readControllers() {
     const auto withMenu = [](uint32_t k) {
@@ -38,7 +38,8 @@ uint32_t readControllers() {
     for (int i = 0; i < 4; i++) {
         keys[i] = withMenu(remoteKeys(i, connected[i]));
         keys[i + 4] = withMenu(gameCubeKeys(i, connected[i + 4]));
-        all |= keys[i] | keys[i + 4];
+        keys[FIRST_3DS + i] = withMenu(handheldKeys(i, connected[FIRST_3DS + i]));
+        all |= keys[i] | keys[i + 4] | keys[FIRST_3DS + i];
     }
     return all;
 }
@@ -60,16 +61,18 @@ static bool updateSeats() {
     // Returns if it changed who plays with what
     static bool started = false;
     static int was = 0;
-    if (graphicsFrames >= test.seatsAt) test.seatsAt = ~0u, choices.playerOne = (choices.playerOne + 1) % 3;
+    if (graphicsFrames >= test.seatsAt) test.seatsAt = ~0u, choices.playerOne = (choices.playerOne + 1) % choices.playerOneCount();
     if (graphicsFrames >= test.lookAt) test.lookAt = ~0u, choices.sharp = !choices.sharp, drawSharp(choices.sharp);
     const bool change = started && was != choices.playerOne;
     if (change || !started) {
-        seats.clear(choices.playerOne == USES_REMOTE ? 0 : 1);
+        seats.clear(choices.playerOne == USES_REMOTE ? 0 : 1, choices.playerOne == USES_3DS);
         for (int &l : lastUsed) l = -1;
         static const char *const who[] = { "The GamePad is player 1, remotes are 2 to 4", "Remotes are players 1 to 4",
-            "GameCube port 1 is player 1" };
+            "GameCube port 1 is player 1", "The first Nintendo 3DS is player 1" };
         showMessage(who[choices.playerOne],
-            choices.playerOne == USES_GAMECUBE ? "Press Start and Z together for options" : "Press + and - together for options",
+            choices.playerOne == USES_GAMECUBE  ? "Press Start and Z together for options"
+                : choices.playerOne == USES_3DS ? "Press Start and Select together for options"
+                                                : "Press + and - together for options",
             started ? 5 : 12);
     }
     started = true;
@@ -113,26 +116,38 @@ static void showGameCubePlayers() {
 
 static void describeSeats() {
     int n = 0;
-    for (int i = 0; i < 8; i++)
-        if (connected[i])
-            n +=
-                snprintf(seatText + n, sizeof(seatText) - n, "%s %d is P%d, ", i < 4 ? "remote" : "port", (i & 3) + 1, seats.player[i] + 1);
+    for (int i = 0; i < CONTROLLERS; i++)
+        if (connected[i] && n < int(sizeof(seatText)) - 20)
+            n += snprintf(seatText + n, sizeof(seatText) - n, "%s %d is P%d, ", i < 4 ? "remote" : i < 8 ? "port" : "3DS",
+                i < 8 ? (i & 3) + 1 : i - FIRST_3DS + 1, seats.player[i] + 1);
     if (!n) strcpy(seatText, "none, ");
+}
+
+static void seat3ds(int number, int player) {
+    static int was[HANDHELDS] = { -1, -1, -1, -1 };
+    if (was[number] == player) return;
+    was[number] = player;
+    seatHandheld(number, player);
+    if (player >= 0) showMessage("Nintendo 3DS connected", "It shows this player's Game Boy Advance", 6, player);
 }
 
 static uint32_t addRemotesAndPorts(uint32_t *held) {
     // Adds what they hold down to their players'. Returns the players they are, a bit each
     uint32_t players = 0;
+    playersOn3ds = 0;
     if (seats.update(connected)) showGameCubePlayers();
-    for (int i = 0; i < 8; i++) {
+    for (int i = 0; i < CONTROLLERS; i++) {
+        if (i == GAMEPAD) continue;
         int player = seats.player[i]; // Or -1, as there may be more controllers than players
         if (player >= 0) {
             held[player] |= keys[i];
             players |= connected[i] << player;
+            if (i >= FIRST_3DS) playersOn3ds |= connected[i] << player;
             if (keys[i] || (connected[i] && lastUsed[player] < 0)) lastUsed[player] = i;
             if (!connected[i] && lastUsed[player] == i) lastUsed[player] = player || choices.playerOne == USES_REMOTE ? -1 : GAMEPAD;
         }
         if (i < 4) lightRemote(i, connected[i], player);
+        if (i >= FIRST_3DS) seat3ds(i - FIRST_3DS, connected[i] ? player : -1);
     }
     describeSeats();
     return players;
@@ -173,16 +188,18 @@ static void checkBattery(int channel) {
 static void sayWhoIsGone(uint32_t players, bool change) {
     // After a second, in case it's back. Player 1 goes on with the GamePad if that's what they chose
     static int goneFor[4];
-    static bool had[4], cable[4];
-    for (int i = 0; i < 8; i++)
-        if (connected[i] && seats.player[i] >= 0) cable[seats.player[i]] = i >= 4;
+    static bool had[4];
+    static int kind[4]; // 0 is a remote, 1 has a cable, 2 is a 3DS
+    for (int i = 0; i < CONTROLLERS; i++)
+        if (connected[i] && seats.player[i] >= 0) kind[seats.player[i]] = i >= FIRST_3DS ? 2 : i >= 4;
     for (int i = choices.playerOne == USES_GAMEPAD; i < 4; i++) {
         const bool there = players >> i & 1;
         if (there || change) had[i] = there, goneFor[i] = 0;
         else if (had[i] && ++goneFor[i] == 60) {
             had[i] = false;
             showMessage("Controller disconnected",
-                cable[i]      ? "Plug it in again to play on"
+                kind[i] == 1   ? "Plug it in again to play on"
+                    : kind[i] == 2 ? "It joins again if its app is open"
                     : weak[i] ? "Its battery was low and may be empty"
                               : "Press a button on it to reconnect",
                 8, i);

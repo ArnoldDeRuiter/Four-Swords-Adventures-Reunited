@@ -9,6 +9,9 @@
   written after its `Zelda.cpp`, which is under the GNU General Public License, version 2 or later.
 - **wut** by its contributors: the libraries for Wii U apps. `app/source/graphics/screen.c` and `gfx_heap.h` come from it, with
   changes. zlib license.
+- **libctru** by its contributors: the library for the 3DS app. zlib license.
+- **bannertool** by Steveice10: the empty banner in `handheld/banner.bin` was made with it. MIT license.
+- **Cinzel** by Natanael Gama: the letters on the 3DS app's title and banner. SIL Open Font License.
 - **DejaVu Serif**, made from Bitstream Vera: the letters of the options menu and the messages. The Bitstream Vera license, which
   lets anyone use and share it.
 

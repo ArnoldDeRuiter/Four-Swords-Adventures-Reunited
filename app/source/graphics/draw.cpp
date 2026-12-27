@@ -256,7 +256,7 @@ static void useSettings(Gx &g, const Box &scissor, bool carry) {
     if (all || next.blending != current.blending || next.picture != current.picture) onLayer ? setLayerBlending(g) : setBlending(g);
     if (all || memcmp(&next.shader, &current.shader, sizeof(GxShaderKey))) {
         GX2PixelShader *&shader = shaders[next.shader];
-        if (!shader) shader = makeShader(next.shader);
+        if (!shader) shader = makeShader(GxShader(next.shader));
         GX2SetPixelShader(shader);
     }
     if (colors) sendUniforms(0, 10, uniforms);

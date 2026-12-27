@@ -154,6 +154,25 @@ struct GxShader {
         registers = line = 0;
         build(k.v);
     }
+    struct Tap {
+        float x, y, weight;
+    };
+    // Not from the game: the sum of a texture's colors at some places around each dot, for a finer way to make it smaller (small-picture.cpp)
+    explicit GxShader(const std::vector<Tap> &taps) {
+        for (int i = 0; i < 128; i++) packed[i] = i;
+        inputs = { 2 };
+        const int count = int(taps.size()), SUM = count + 1;
+        for (int i = 0; i < count; i++) {
+            Group place = vec(ADD, 1 + i, 1, reg(0), fixed(taps[i].x));
+            const Group down = vec(ADD, 1 + i, 2, reg(0), fixed(taps[i].y));
+            place.insert(place.end(), down.begin(), down.end());
+            emit(place);
+        }
+        for (int i = 0; i < count; i++) sample(1 + i, 1 + i, 0);
+        for (int i = 0; i < count; i++)
+            emit(i ? vec(MULADD, SUM, 15, reg(1 + i), fixed(taps[i].weight), reg(SUM), i == count - 1) : vec(MUL, SUM, 15, reg(1), fixed(taps[0].weight)));
+        finish(SUM);
+    }
 
 private:
     enum {

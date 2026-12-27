@@ -11,16 +11,18 @@
 #include "folder.h"
 #include "gba.h"
 #include "kept-vertices.h"
+#include "small-picture.h"
 #include "textures.h"
 #include "tv.h"
 using namespace Drawing;
 
-void drawPart(const GX2Texture *t, float x0, float y0, float x1, float y1, bool smooth, PartMode mode, const float *depths) {
+void drawPart(const GX2Texture *t, float x0, float y0, float x1, float y1, bool smooth, PartMode mode, const float *depths,
+    const GX2PixelShader *shader) {
     // On whatever is set to be drawn to
     matrixSet = true;
     GX2SetFetchShader(&vertexGroup.fetchShader);
     GX2SetVertexShader(vertexGroup.vertexShader);
-    GX2SetPixelShader(plainShader);
+    GX2SetPixelShader(shader ? shader : plainShader);
     GX2SetPixelTexture(t, 0);
     GX2SetPixelSampler(&samplers[smooth][0][0], 0);
     GX2SetDepthOnlyControl(depths != nullptr, FALSE, depths ? GX2_COMPARE_FUNC_LEQUAL : GX2_COMPARE_FUNC_ALWAYS);
@@ -100,11 +102,13 @@ static void saveForTests() {
 
 static void copyToScreens(const PartOf &part) {
     saveForTests();
+    drawSmall(part); // While the chip is still set up for the game
     showOnScreens(part);
     drawnFrames++;
     measureLayers();
     if (pictures[1].surface.image) target = pictureNext;
     endPicture();
+    smallIsSent();
     freeOldTextures();
     freeOldVertices();
 }

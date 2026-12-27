@@ -10,6 +10,7 @@
 #include <sndcore2/device.h>
 #include <sndcore2/voice.h>
 #include "folder.h"
+#include "handhelds.h"
 #include "system.h"
 #include "mixer.h"
 #include "sound.h"
@@ -238,6 +239,7 @@ static void record(const int16_t *samples, int count) {
 int playSound(const int16_t *samples, int count) {
     record(samples, count);
     if (!playing || quiet) return 0;
+    musicToHandhelds(samples, count);
     AXVoiceOffsets at;
     AXGetVoiceOffsets(voices[0], &at);
     int waiting = (writeAt - int(at.currentOffset) + RING) % RING;

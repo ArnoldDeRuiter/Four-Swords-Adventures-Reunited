@@ -19,13 +19,14 @@ static uint32_t held = 0;
 static const struct {
     const char *name;
     int Choices::*value;
-    const char *words[3];
+    const char *words[4];
 } options[] = {
     { "Picture", &Choices::sharp, { "Original", "Sharp" } },
-    { "Player 1 uses", &Choices::playerOne, { "GamePad", "Wii Remote", "GameCube" } },
-    { "Rumble", &Choices::rumble, { "Player 1 only", "Everyone", "When hit" } },
-    { "Remote sound", &Choices::remoteSound, { "Off", "On" } },
-    { "Remote volume", &Choices::remoteVolume, {} }, // A bar instead of words
+    { "Player 1 Uses", &Choices::playerOne, { "GamePad", "Wii Remote", "GameCube", "Nintendo 3DS" } },
+    { "Rumble", &Choices::rumble, { "Player 1 Only", "Everyone", "When Hit" } },
+    { "Remote Sound", &Choices::remoteSound, { "Off", "On" } },
+    { "Remote Volume", &Choices::remoteVolume, {} }, // A bar instead of words
+    { "Nintendo 3DS", &Choices::handhelds, { "Off", "On" } },
     { "Show FPS", &Choices::showSpeed, { "Off", "On" } },
 };
 static const int COUNT = sizeof(options) / sizeof(*options);
@@ -77,8 +78,9 @@ static void change(int by, bool around) {
         tryRemoteSound();
         return;
     }
-    const int count = options[chosen].words[2] ? 3 : 2;
+    const int count = &value == &choices.playerOne ? choices.playerOneCount() : options[chosen].words[2] ? 3 : 2;
     value = (value + by + count) % count;
+    choices.check(); // Without 3DS systems player 1 has the GamePad again
     show();
     if (&value == &choices.sharp) {
         // The game goes on for a moment to draw it the other way. The first picture may be half done already
@@ -114,6 +116,8 @@ bool updateMenu(uint32_t keys) {
     else if (pressed & (KEY_B | KEY_MENU)) close(); // While the game loads there may be no picture for a while
     return state != CLOSED;
 }
+
+bool menuOpen() { return state != CLOSED; }
 
 void menuPictureShown() {
     if (state != WAITING || --picturesWanted > 0) return;

@@ -32,6 +32,8 @@ The game pauses while the menu is open, don't mind the fps drop.
 
 </details>
 
+A Nintendo 3DS works as a controller too, with the Companion app. It shows the game on its upper screen and your own GBA on the lower one, like the GameCube and GBA did together. The [player's guide](docs/playing.md#playing-with-a-nintendo-3ds) says how.
+
 You need:
 
 - a Wii U with Aroma
@@ -63,6 +65,7 @@ This method has only been tested on my own Wii U, and with Firefox and Brave so 
 | --- | --- |
 | `app/` | The Wii U app: what stands in for the GameCube around the game |
 | `gba/` | The GBA emulator, as one library |
+| `handheld/` | The Companion app for the 3DS |
 | `setup/` | Prepares the game's code for the app, and makes the setup page that players use |
 | `docs/` | Guides |
 | `private/` | Your own disc, its code, saves and test results. **Never share this folder** |

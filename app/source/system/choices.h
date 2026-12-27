@@ -1,6 +1,6 @@
 // What people choose in the options menu, remembered in choices.txt
 #pragma once
-enum PlayerOne { USES_GAMEPAD, USES_REMOTE, USES_GAMECUBE };
+enum PlayerOne { USES_GAMEPAD, USES_REMOTE, USES_GAMECUBE, USES_3DS }; // The last only while 3DS systems can join
 enum Rumble { FOR_PLAYER_ONE, FOR_EVERYONE, WHEN_HIT }; // The first two also have explosions and the like
 const int MOST_VOLUME = 10;
 struct Choices { // Each is the number of a word in choices.cpp and in the menu, but for the volume
@@ -9,7 +9,11 @@ struct Choices { // Each is the number of a word in choices.cpp and in the menu,
     int rumble = WHEN_HIT; // The game's own options turn it off
     int remoteSound = true; // GBA tunes on the Wii Remotes' speakers, or else on the TV
     int remoteVolume = MOST_VOLUME; // From 1
+    int handhelds = false; // 3DS systems can join
     int showSpeed = false;
+
+    int playerOneCount() const { return handhelds ? 4 : 3; } // How many of them there are to choose from
+    void check() { if (playerOne >= playerOneCount()) playerOne = USES_GAMEPAD; }
 };
 extern Choices choices;
 void readChoices();

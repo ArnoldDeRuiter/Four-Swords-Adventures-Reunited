@@ -40,8 +40,7 @@ WHBGfxShaderGroup vertexGroup;
 GX2PixelShader *plainShader;
 GX2Sampler samplers[2][3][3];
 
-GX2PixelShader *makeShader(const GxShaderKey &key) {
-    GxShader s(key);
+GX2PixelShader *makeShader(const GxShader &s) {
     GX2PixelShader *p = (GX2PixelShader *)calloc(1, sizeof(GX2PixelShader));
     p->size = s.code.size() * 4;
     p->program = MEMAllocFromDefaultHeapEx(p->size, GX2_SHADER_PROGRAM_ALIGNMENT);
@@ -145,7 +144,7 @@ static void makePlainShader() {
     plain.bp[0xF6] = 4; // Colors in their usual order
     plain.bp[0xF7] = 14;
     static const bool none[8] = {};
-    plainShader = makeShader(GxShader::key(plain, none));
+    plainShader = makeShader(GxShader(GxShader::key(plain, none)));
 }
 
 static void clearAll() {

@@ -21,9 +21,12 @@
 #include "draw.h"
 #include "tv.h"
 #include "maps.h"
+#include "menu.h"
 #include "movies.h"
 #include "players.h"
 #include "rumble.h"
+#include "handhelds.h"
+#include "tv-packer.h"
 #include "sound.h"
 #include "gba-sound.h"
 #include "system.h"
@@ -207,19 +210,55 @@ static void addMovies() {
 static void addControllers() {
     add("\n   BUTTONS: %u %u %u %u presses so far, GBAs %x, %s, %d fast surfaces, maps %u kept %u sent, %u GBA refreshes",
         (unsigned)buttonPresses[0], (unsigned)buttonPresses[1], (unsigned)buttonPresses[2], (unsigned)buttonPresses[3],
-        (unsigned)gbasPlugged, (const char *[]){ "GamePad first", "all remotes", "GameCube first" }[choices.playerOne], fastSurfaces,
+        (unsigned)gbasPlugged, (const char *[]){ "GamePad first", "all remotes", "GameCube first", "3DS first" }[choices.playerOne], fastSurfaces,
         (unsigned)mapsKept, (unsigned)mapsSent, (unsigned)gbaRefreshes);
     add("\n   RUMBLE: began %u times so far; hits %u %u %u %u, shakes for all %u", (unsigned)rumbles, (unsigned)hits[0], (unsigned)hits[1],
         (unsigned)hits[2], (unsigned)hits[3], (unsigned)shakes);
     add("\n   GBA SOUND: %u tunes so far, remotes with their speaker on %x, %u packets sent to them, busy %u times", (unsigned)gbaSoundStats.tunes,
         (unsigned)gbaSoundStats.speakers, (unsigned)gbaSoundStats.packets, (unsigned)gbaSoundStats.busy);
+    static Growth time, bytes;
+    const HandheldStats &h = handheldStats;
+    add("\n   3DS: joined %u times, heard %u, sent %u packets, %.1f KB and %.1f ms since the last report, %u tiles again, %u refused, %u with sound",
+        (unsigned)h.joined, (unsigned)h.heard, (unsigned)h.packets, bytes.since(h.bytes) / 1000.0f, time.since(h.microseconds) / 1000.0f,
+        (unsigned)h.again, (unsigned)h.refused, (unsigned)h.sounds);
+    const uint32_t since = h.sendingSince;
+    add("; longest send %u us, one on its way for %u", (unsigned)h.longestSend,
+        since ? unsigned(uint32_t(OSTicksToMicroseconds(OSGetSystemTime())) - since) : 0);
+    static Growth packs, packTime, tvBytes, tvPackets, tvAgain, tvNeedless, unfinished, shown, best, music;
+    const float pictures = packs.since(tvPackerStats.pictures);
+    add("\n   TV ON A 3DS: since the last report %.0f pictures packed in %.2f ms each, %.1f KB in %.0f packets, %.0f sent again, %.0f of them for nothing, %.0f unfinished; "
+        "it showed %.0f, %08x; %u us at most, quality %d, %.0f at the best; %.0f packets of music",
+        pictures, pictures ? packTime.since(tvPackerStats.microseconds) / 1000.0f / pictures : packTime.since(tvPackerStats.microseconds),
+        tvBytes.since(h.tvBytes) / 1000.0f, float(tvPackets.since(h.tvPackets)), float(tvAgain.since(h.tvAgain)), float(tvNeedless.since(h.tvNeedless)),
+        float(unfinished.since(h.tvUnfinished)), float(shown.since(h.tvShown)), (unsigned)h.tvTook, (unsigned)tvPackerStats.most, (int)h.tvQuality, float(best.since(h.tvBest)),
+        float(music.since(h.music)));
     add("\n   CONTROLLERS: %s; batteries %d %d %d %d; adapter %s, %u reports, %u errors", seatText, batteries[0], batteries[1],
         batteries[2], batteries[3], adapterThere ? "there" : "not there", (unsigned)adapterReports,
         (unsigned)adapterErrors);
 }
 
-static void writeReport(bool stuck) {
+// Reports are kept for a while and written several at once, as each time wears the SD card a little
+static char waiting[48000];
+static volatile int waitingSize = 0;
+static_assert(sizeof(waiting) > 2 * sizeof(text));
+
+const char *waitingReports(int &size) {
+    size = waitingSize;
+    return waiting;
+}
+
+static void writeWaiting() {
     static bool started = false;
+    if (!waitingSize) return;
+    if (FILE *f = fopen(APP_FOLDER "boot-watch.txt", started ? "a" : "w")) {
+        fwrite(waiting, 1, waitingSize, f);
+        fclose(f);
+    }
+    waitingSize = 0;
+    started = true;
+}
+
+static void report(bool stuck) {
     static Growth drawn;
     OSSuspendThread(gameThread);
     lookAtGame();
@@ -237,11 +276,11 @@ static void writeReport(bool stuck) {
     addMovies();
     addControllers();
     addAllThreads();
-    if (FILE *f = fopen(APP_FOLDER "boot-watch.txt", started ? "a" : "w")) {
-        fprintf(f, "%s\n", text);
-        fclose(f);
-    }
-    started = true;
+    length = std::min(length, (int)sizeof(text) - 1); // It counts what didn't fit too
+    text[length++] = '\n';
+    if (waitingSize + length > (int)sizeof(waiting)) writeWaiting();
+    memcpy(waiting + waitingSize, text, length);
+    waitingSize = waitingSize + length;
 }
 
 static void reportBlackScreens() {
@@ -259,18 +298,24 @@ static void reportBlackScreens() {
 }
 
 static int watch(int, void *) {
+    // Every 2 seconds at the start and when the game gets stuck, then every 16, of which 8 are written at once
     uint32_t last = 0;
+    int stuckFor = 0;
     for (int i = 0; !stopping; i++) {
         for (int k = 0; k < 20 && !stopping; k++) OSSleepTicks(OSMillisecondsToTicks(100));
         if (stopping) break;
         const uint32_t frames = videoFrames;
-        const bool stuck = frames == last;
+        const bool stuck = frames == last && !menuOpen();
+        stuckFor = stuck ? stuckFor + 1 : 0;
         last = frames;
         if (!i) noteStep("8 watching");
         reportBlackScreens();
-        if (!ProcUIInForeground()) continue; // The HOME menu is open
-        if (stuck || i < 4 || i % 8 == 0) writeReport(stuck); // Every 16 seconds
+        if (!ProcUIInForeground() || menuOpen()) continue; // The game stands still
+        const bool now = i < 4 || (stuck && stuckFor <= 4);
+        if (now || i % 8 == 0) report(stuck);
+        if (now || i % 64 == 0) writeWaiting();
     }
+    writeWaiting();
     return 0;
 }
 

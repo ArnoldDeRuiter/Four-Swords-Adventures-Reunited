@@ -3,6 +3,7 @@
 #include <coreinit/thread.h>
 #include <padscore/kpad.h>
 #include <padscore/wpad.h>
+#include <gx2/event.h>
 #include <proc_ui/procui.h>
 #include <whb/log.h>
 #include <whb/log_console.h>
@@ -25,10 +26,12 @@
 #include "rumble.h"
 #include "sound.h"
 #include "gba-sound.h"
+#include "handhelds.h"
 #include "sound-chip.h"
 #include "system.h"
 #include "test-script.h"
 
+static volatile bool released = false; // The system has the screens
 static jmp_buf closing; // The game never returns, so closing the app jumps out of it
 
 bool tick() {
@@ -36,18 +39,28 @@ bool tick() {
     // they're back, or until the app is closed
     static bool away = false;
     while (true) {
-        if (!WHBProcIsRunning()) {
+        // Not WHBProcIsRunning: it doesn't tell when the screens have to go. Until 2026-12-26 the game went on for a moment after the system
+        // had heard that everything was drawn, and the console sometimes hung when the HOME button was pressed
+        const ProcUIStatus status = ProcUIProcessMessages(TRUE);
+        if (status == PROCUI_STATUS_EXITING || test.closes) {
+            ProcUIShutdown();
             noteStep("9 closing");
             longjmp(closing, 1);
         }
-        if (ProcUIInForeground()) break;
-        if (!away) noteStep("  HOME menu opened");
+        if (status == PROCUI_STATUS_IN_FOREGROUND && !released) break;
+        if (status == PROCUI_STATUS_RELEASE_FOREGROUND) {
+            noteStep("  HOME: nothing more is drawn");
+            GX2DrawDone();
+            ProcUIDrawDoneRelease(); // They go in the next turn, which only comes back when they do, or to close
+        }
         away = true;
     }
     if (graphicsFrames >= test.screensAwayAt) {
         test.screensAwayAt = ~0u;
         away = true;
+        handheldsLeave(nullptr);
         note("Screens given back and taken again: %s", screenAway() ? "fine" : "failed");
+        handheldsReturn(nullptr);
     }
     if (away) {
         drawAnew();
@@ -73,6 +86,9 @@ static void noteLeaving() {
                 return 0;
             },
             (void *)s.step, s.order);
+    // Until everything is back
+    ProcUIRegisterCallback(PROCUI_CALLBACK_RELEASE, [](void *) -> uint32_t { return released = true, 0; }, nullptr, 2);
+    ProcUIRegisterCallback(PROCUI_CALLBACK_ACQUIRE, [](void *) -> uint32_t { return released = false, 0; }, nullptr, 210);
 }
 
 static void startSystem() {
@@ -138,6 +154,7 @@ static bool startParts() {
     else startGbaSound();
     if (gbaPorts)
         if (const char *wrong = startGbas(APP_FOLDER "gba_bios.bin")) note("%s", wrong);
+    startHandhelds();
     if (!setUpGame()) return false;
     startReports();
     noteStep("7 game loaded, starting it");
@@ -155,6 +172,8 @@ static void stopControllers() {
 static void stopParts() {
     stopReports();
     noteStep("  reports stopped");
+    stopHandhelds();
+    noteStep("  3DS network closed");
     stopGbas();
     noteStep("10 GBAs stopped");
     stopMovies();

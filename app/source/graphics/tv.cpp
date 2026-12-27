@@ -14,6 +14,7 @@
 #include <whb/gfx.h>
 #include "draw.h"
 #include "gba.h"
+#include "small-picture.h"
 #include "system.h"
 #include "test-script.h"
 #include "textures.h"
@@ -27,8 +28,9 @@ static const float TV_WIDTH = 1920, TV_HEIGHT = 1080, GBA_SHAPE = 1.5f; // Width
 static Place gamePlace = { 0, 0, 1440, 1080 }, gbaPlaces[4]; // Without a width it isn't shown
 
 bool gamepadIsFirst = false, padOnTv = false;
-uint32_t playersThere = 15;
+uint32_t playersThere = 15, playersOn3ds = 0;
 static bool onPad(int i) { return !i && gamepadIsFirst; } // Player 1's screen is on the GamePad if they play with it, not on the TV
+static bool onTv(int i) { return !onPad(i) && !(playersOn3ds >> i & 1); }
 
 static void moveTo(Place &p, const Place &goal) {
     if (!p.w) {
@@ -47,7 +49,7 @@ static void arrange() {
     // row below them. Places move there over a few pictures
     int inUse[4], waiting[4], using_ = 0, resting = 0;
     for (int i = 0; i < 4; i++) {
-        if (!gbaPicture(i) || onPad(i)) continue;
+        if (!gbaPicture(i) || !onTv(i)) continue;
         if (gbaInUse(i)) inUse[using_++] = i;
         else if (playersThere >> i & 1) waiting[resting++] = i;
     }
@@ -369,7 +371,7 @@ void showMenu(const MenuLine *lines, int count, int chosen) {
     if (!menuBoard.clear()) return;
     const auto middle = [](const Font &font, const char *text, int from, int to) { return (from + to - widthOf(font, text)) / 2; };
     if (empty.empty()) {
-        static const char *const title = "Options", *const help = "A or 2: change      B or 1: close";
+        static const char *const title = "Options", *const help = "A or 2: Change      B or 1: Close";
         menuBoard.sheet(0, MENU_PAPER, MENU_WIDTH, menuHeight - MENU_PAPER - 12, PAPER, 14, true);
         menuBoard.sheet((MENU_WIDTH - SIGN_WIDTH) / 2, 0, SIGN_WIDTH, 78, SIGN, 9, false);
         menuBoard.outlined(LARGE, title, middle(LARGE, title, 0, MENU_WIDTH), (78 - int(LARGE.height)) / 2, YELLOW);
@@ -410,6 +412,12 @@ static void drawMenu(bool onTv, float width, float height, float unit, bool agai
     const float w = MENU_WIDTH * scale, h = menuHeight * scale;
     const float x = onTv ? gamePlace.x + (gamePlace.w - w) / 2 : (width - w) / 2, y = onTv ? height - h - 20 : (height - h) / 2;
     menuBoard.draw(x, y, MENU_WIDTH, menuHeight, scale, unit, again ? MENU_EDGE : 0);
+}
+
+bool menuIsShown() { return menuShown; }
+void drawMenuInto(int width, int height) {
+    const float scale = std::min(width * 0.97f / MENU_WIDTH, height * 0.97f / menuHeight);
+    menuBoard.draw((width - MENU_WIDTH * scale) / 2, (height - menuHeight * scale) / 2, MENU_WIDTH, menuHeight, scale, 1);
 }
 
 // --- Showing it all ---
@@ -473,14 +481,14 @@ void refreshGbas() {
     // For steps whose picture is skipped: show the GBA screens in use anyway, over the last picture. Only if nothing waits for it
     static uint32_t *last[4];
     bool any = false;
-    for (int i = 0; i < 4; i++) any |= gbaPorts && gbaInUse(i) && gbaPicture(i) && gbaPicture(i) != last[i];
+    for (int i = 0; i < 4; i++) any |= gbaPorts && (onTv(i) || onPad(i)) && gbaInUse(i) && gbaPicture(i) && gbaPicture(i) != last[i];
     if (!any || screensWaiting() || !beginExtraPicture()) return;
     WHBGfxBeginRenderTV();
     const float unit = WHBGfxGetTVColourBuffer()->surface.height / TV_HEIGHT;
     for (int i = 0; i < 4; i++) {
         if (!gbaInUse(i)) continue;
         last[i] = gbaPicture(i);
-        if (gbaPlaces[i].w && !onPad(i)) drawGba(i, gbaPlaces[i], unit);
+        if (gbaPlaces[i].w && onTv(i)) drawGba(i, gbaPlaces[i], unit);
     }
     WHBGfxFinishRenderTV();
     WHBGfxBeginRenderDRC();
@@ -496,6 +504,7 @@ void refreshGbas() {
 
 void refreshMenu() {
     if (screensWaiting() || !beginExtraPicture()) return;
+    drawSmallAgain();
     WHBGfxBeginRenderTV();
     drawMenu(true, TV_WIDTH, TV_HEIGHT, WHBGfxGetTVColourBuffer()->surface.height / TV_HEIGHT, true);
     WHBGfxFinishRenderTV();
@@ -505,4 +514,5 @@ void refreshMenu() {
     WHBGfxFinishRenderDRC();
     finishScreens();
     endPicture();
+    smallIsSent();
 }

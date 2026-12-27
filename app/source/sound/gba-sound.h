@@ -1,5 +1,5 @@
 // What the GBAs play, which in this game is a short tune when a player's own screen comes on. It comes out of their controller:
-// the GamePad or a Wii Remote, unless the options say no. The others have no speaker, so there it's on the TV
+// the GamePad, a 3DS, or a Wii Remote unless the options say no. The others have no speaker, so there it's on the TV
 #pragma once
 #include <cstdint>
 void startGbaSound(); // After startSound

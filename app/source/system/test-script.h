@@ -15,11 +15,13 @@ struct Test {
 #endif
     uint32_t hurryUntil = 0; // Without drawing or waiting until this picture
     uint32_t profileFrom = ~0u, screensAwayAt = ~0u, seatsAt = ~0u, lookAt = ~0u;
+    bool closes = false; // As from the HOME menu
     int replays = 0; // Draws this many saved pictures again instead of playing
     bool sharp = false; // From the start
     int chipTakes = 0; // Acts as if the graphics chip took this many milliseconds for each picture
     bool fullMist = false, allSoft = false; // Never draws soft things smaller, or always
     bool apart = false; // Sends mist and sparks one by one
+    uint32_t handheldAt = ~0u; // Acts as if a 3DS joined
     uint32_t traceFrame = 0; // Logs who draws in this one
     uint32_t slowFrom = ~0u, slowBy = 0; // Milliseconds more for each picture, like the console when it's busy
 };
@@ -40,6 +42,7 @@ uint32_t testMenuKeys(bool open); // The menu's next button, one after another, 
 
 // Pictures to save, with everything needed to draw them again on the PC
 int pictureToSave(uint32_t within = 0); // Its number if one is wanted at this picture, or at most so many later; else 0
+bool pictureSavedAt(uint32_t frame); // One is wanted at that picture
 void pictureSaved();
 void capture(); // Saves the picture soon to come and measures where the time goes. In the build with checks also with ZL and ZR on the GamePad
 

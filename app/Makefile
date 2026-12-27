@@ -4,7 +4,7 @@
 #   make CHECK=1    the app with extra tests: build/check/four-swords.wuhb
 #   make page       the setup page that makes the app from someone's own disc: ../private/setup/four-swords-setup.html
 #
-# It needs devkitPro with devkitPPC and wut, and fsa-decomp, already built, in ../private/fsa-decomp.
+# It needs devkitPro with devkitPPC, wut and devkitARM, makerom, and fsa-decomp, already built, in ../private/fsa-decomp.
 
 export DEVKITPRO ?= /opt/devkitpro
 export DEVKITPPC ?= $(DEVKITPRO)/devkitPPC
@@ -26,16 +26,16 @@ PAGE      := ../private/setup/four-swords-setup.html
 EMULATOR  := ../gba/build-wiiu/emulator.o
 
 FOLDERS := $(wildcard source/*)
-HEADERS := $(wildcard source/*/*.h) $(BUILD)/game.h
+HEADERS := $(wildcard source/*/*.h ../handheld/*.h) $(BUILD)/game.h
 OBJECTS := $(addprefix $(BUILD)/,game.o switch.o main.o interrupts.o disc.o unused.o log.o report.o crash.o test-script.o \
-    commands.o maps.o draw.o draw-start.o batches.o soft-layers.o two-in-one.o copies.o textures.o kept-vertices.o tv.o letters.o screen.o gx_vertex.o movies.o sound.o sound-chip.o gba-sound.o card.o players.o ports.o adapter.o menu.o rumble.o choices.o gba.o) $(EMULATOR)
+    commands.o maps.o draw.o draw-start.o batches.o soft-layers.o two-in-one.o copies.o small-picture.o textures.o kept-vertices.o tv.o letters.o screen.o gx_vertex.o movies.o sound.o sound-chip.o gba-sound.o card.o players.o handhelds.o tv-packer.o ports.o adapter.o menu.o rumble.o choices.o gba.o) $(EMULATOR)
 VPATH   := $(FOLDERS)
 $(shell mkdir -p $(BUILD))
 
 INCLUDES := $(addprefix -I,$(FOLDERS)) -I$(BUILD) -I$(WUT_ROOT)/include
 FLAGS    := -g $(MACHDEP) -D__WIIU__ -D__WUT__ $(if $(CHECK),-DCHECK_PICTURES)
 CFLAGS   := -O2 $(FLAGS) $(INCLUDES)
-CXXFLAGS := -O2 -Wall $(FLAGS) $(INCLUDES)
+CXXFLAGS := -O2 -fwrapv -Wall $(FLAGS) $(INCLUDES)
 LDFLAGS  := -g $(MACHDEP) $(RPXSPECS) -L$(WUT_ROOT)/lib
 
 .PHONY: all page
@@ -57,6 +57,9 @@ $(BUILD)/%.o: %.c $(HEADERS)
 	$(CC) $(CFLAGS) -c $< -o $@
 $(BUILD)/%.o: %.s
 	$(CC) $(MACHDEP) -Wa,-mgekko -c $< -o $@
+
+# It packs 30 pictures a second in the time the GBAs leave
+$(BUILD)/tv-packer.o: CXXFLAGS += -O3
 
 # The part that runs the GBAs is optimized like the emulator, and uses its headers
 $(BUILD)/gba.o: gba.cpp $(HEADERS) $(wildcard ../gba/src/*.h)

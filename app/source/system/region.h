@@ -3,6 +3,7 @@
 #ifdef GAME_PAL
 #define GAME_ID "G4SP01"
 #define GAME_REGION "PAL"
+void chooseSixtyHertz(); // Before the game starts
 #else
 #define GAME_ID "G4SE01"
 #define GAME_REGION "US"

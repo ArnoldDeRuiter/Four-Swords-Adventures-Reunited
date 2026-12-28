@@ -63,5 +63,13 @@ namespace at {
         allocated = AT(0x80543FE8, 0x80561610),
         firstStack = AT(0x80553F60, 0x80571600),
         settings = AT(0x80529DEC, 0x8054540C), // Of the game's own options
+        rumbleSetting = AT(0x246, 0x24B), // Its place in them
+#ifdef GAME_PAL
+        picture50 = 0x804A52F4, // The settings for a TV of 50 Hz, and for one of 60 Hz
+        picture60 = 0x804A5330,
+        askedForHertz = 0x23D, // Among the settings: how far its question for 50 or 60 Hz is, and two that go with it
+        hertzAnswered = 0x23C,
+        hertzChosen = 0x22A,
+#endif
     };
 }

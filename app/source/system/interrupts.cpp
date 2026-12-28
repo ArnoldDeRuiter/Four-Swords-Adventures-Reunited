@@ -15,6 +15,7 @@
 #include "movies.h"
 #include "players.h"
 #include "ports.h"
+#include "region.h"
 #include "sound.h"
 #include "sound-chip.h"
 #include "test-script.h"
@@ -262,6 +263,9 @@ bool setUpGame() {
     ram(0xF8) = BUS_SPEED;
     ram(0xFC) = PROCESSOR_SPEED;
     hw(0) = 0x0C; // The graphics chip's command processor is idle
+#ifdef GAME_PAL
+    chooseSixtyHertz();
+#endif
     nextFrame = gameTime() + VIDEO_FRAME;
     return true;
 }

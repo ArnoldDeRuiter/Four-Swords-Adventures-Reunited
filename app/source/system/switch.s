@@ -103,6 +103,18 @@ oldMovie:
     mtctr 12
     bctr
 
+.ifdef GAME_PAL
+# oldTitle: a step of the game's title screen, whose first instruction also leads to ours
+.set OLD_TITLE, 0x394D88
+.global oldTitle
+oldTitle:
+    stwu 1,-240(1)
+    lis 12,game_code+OLD_TITLE@ha
+    addi 12,12,game_code+OLD_TITLE@l
+    mtctr 12
+    bctr
+.endif
+
 # startGame(function, stack): leaves our stack for the game's for good
 startGame:
     addi 5,1,-256

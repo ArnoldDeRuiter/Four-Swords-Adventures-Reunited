@@ -40,7 +40,7 @@ EMULATOR  := ../gba/build-wiiu/emulator.o
 FOLDERS := $(wildcard source/*)
 HEADERS := $(wildcard source/*/*.h ../handheld/*.h) $(BUILD)/game.h
 OBJECTS := $(addprefix $(BUILD)/,game.o switch.o main.o interrupts.o disc.o unused.o log.o report.o crash.o test-script.o \
-    commands.o maps.o draw.o draw-start.o batches.o soft-layers.o two-in-one.o copies.o small-picture.o textures.o kept-vertices.o tv.o letters.o screen.o gx_vertex.o movies.o sound.o sound-chip.o gba-sound.o card.o players.o handhelds.o tv-packer.o drawn-packer.o ports.o adapter.o menu.o rumble.o choices.o gba.o) $(EMULATOR)
+    commands.o maps.o draw.o draw-start.o batches.o soft-layers.o two-in-one.o copies.o small-picture.o textures.o kept-vertices.o tv.o letters.o screen.o gx_vertex.o movies.o sound.o sound-chip.o gba-sound.o card.o players.o handhelds.o tv-packer.o drawn-packer.o ports.o adapter.o menu.o rumble.o choices.o gba.o $(if $(PAL),pal.o)) $(EMULATOR)
 VPATH   := $(FOLDERS)
 $(shell mkdir -p $(BUILD))
 COMMA := ,
@@ -83,10 +83,11 @@ $(BUILD)/gba.o: gba.cpp $(HEADERS) $(wildcard ../gba/src/*.h)
 	$(CXX) -Ofast -Wall -fno-allow-store-data-races -ffunction-sections $(FLAGS) $(INCLUDES) -I../gba/src \
 		-c $< -o $@
 
-# The game's own code, with the functions in replaced-functions.txt sent to ours. The PAL release has no ClearArena
+# The game's own code, with the functions in replaced-functions.txt sent to ours. The PAL release has no ClearArena, but asks
+# for the language and for 60 Hz, also on a screen before its title
 REPLACED := $(strip $(file <replaced-functions.txt))
 ifdef PAL
-REPLACED := $(filter-out ClearArena,$(REPLACED))
+REPLACED := $(filter-out ClearArena,$(REPLACED)) fn_800458DC fn_80045948 fn_800459B8 fn_803A34A0
 endif
 $(BUILD)/game.h: $(BUILD)/game.o ;
 $(BUILD)/game.o: Makefile replaced-functions.txt ../setup/embed.py ../setup/elf.py $(GAME_CODE)/game.elf

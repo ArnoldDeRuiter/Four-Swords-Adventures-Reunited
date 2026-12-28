@@ -57,7 +57,7 @@ static void lookForHits() {
     };
     static Seen before[4];
     const uint32_t list = gameWord(at::players);
-    const bool allowed = ((const uint8_t *)gameAddress(at::settings))[0x246];
+    const bool allowed = ((const uint8_t *)gameAddress(at::settings))[at::rumbleSetting];
     if (sinceHit < 1000) sinceHit++;
     for (int i = 0; i < 4; i++) {
         if (hitFor[i]) hitFor[i]--;

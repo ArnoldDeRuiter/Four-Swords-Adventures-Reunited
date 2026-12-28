@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Turns the game that relink.py linked into an object file that becomes a part of the Wii U app.
 
-    setup/embed.py <folder with game.elf> <object to write> <functions to replace>...
+    setup/embed.py <us or pal> <folder with game.elf> <object to write> <functions to replace>...
 
 The console's loader may put the app anywhere, and a GameCube's fixed addresses don't exist there. So in the game's code:
  - addresses of the game's own code and data become references, which the linker and the loader fill in;
@@ -21,15 +21,18 @@ from elf import DATA as HAS_DATA, IN_MEMORY, Elf
 
 ASSEMBLER = '/opt/devkitpro/devkitPPC/bin/powerpc-eabi-as'
 # The game becomes three pieces: the code, the tables for C++ exceptions that lie within it, and the data
-CODE, TABLES, TABLES_END, DATA = 0x80003100, 0x80005600, 0x80021840, 0x8045BD00
+CODE, TABLES = 0x80003100, 0x80005600
+TABLES_END, DATA = {'us': (0x80021840, 0x8045BD00), 'pal': (0x800219A0, 0x804764C0)}[sys.argv[1]]
 FUNCTION = 2  # A kind of symbol
 
 # Kinds of relocations: a whole address, its lower or upper half (HA is one more if the lower half counts as negative), and
 # those that stay right when everything moves together
 WHOLE, LOW, HIGH, HIGH_ADJUSTED = 1, 4, 5, 6
 RELATIVE = (0, 10, 11, 109)
-# Plain numbers that fsa-decomp took for addresses: a sound filter, a bitmap, two fonts and a table of bits
-NOT_ADDRESSES = (0x8045CE60, 0x8047A4A8, 0x80499220, 0x80499340, 0x8053B770)
+# Plain numbers that fsa-decomp took for addresses: a sound filter, a bitmap, two fonts and a table of bits. In the PAL
+# release also one in the sound chip's program, which fsa-decomp knows about in the US one
+NOT_ADDRESSES = {'us': (0x8045CE60, 0x8047A4A8, 0x80499220, 0x80499340, 0x8053B770),
+                 'pal': (0x80477620, 0x804935A8, 0x804B6048, 0x804B6168, 0x80558AB0, 0x804B1184)}[sys.argv[1]]
 AFTER_THE_GAME = ('_stack_end', '_stack_addr', '_db_stack_end', '_db_stack_addr', '__ArenaLo', '__ArenaHi')  # Stacks and free memory
 
 # Instructions, by their first 6 bits
@@ -39,13 +42,17 @@ RETURN = 0x4E800020
 
 # Functions that write to the pipe with its address already in a register, so without 8000 as the lower half
 PIPE_BY_POINTER = ('GXSetProjection', 'GXSetProjectionv', 'GXLoadPosMtxImm', 'GXLoadNrmMtxImm', 'GXLoadTexMtxImm')
-NOT_THE_PIPE = 0x8005FDA0  # The one such store there that goes elsewhere
+NOT_THE_PIPE = {'us': 0x8005FDA0, 'pal': 0x80060908}[sys.argv[1]]  # The one such store there that goes elsewhere
 # Functions that turn an address into the one the chips use, by adding 80000000. Here both are the same
 PHYSICAL = ('DspBoot__FPFPv_v', 'GDSetArray', 'J3DGDSetTexImgPtr__F11_GXTexMapIDPv', 'J3DGDLoadTlut__FPvUl11_GXTlutSize')
 
 
+SYSTEM_LIBRARY = {'us': ((0x8003F000, 0x80061000), (0x80070600, 0x80070F00), (0x80071C00, 0x80077800)),
+                  'pal': ((0x8003F160, 0x80061B68), (0x80071170, 0x80071A70), (0x80072770, 0x8007838C))}[sys.argv[1]]
+
+
 def in_system_library(a):
-    return 0x8003F000 <= a < 0x80061000 or 0x80070600 <= a < 0x80070F00 or 0x80071C00 <= a < 0x80077800
+    return any(start <= a < end for start, end in SYSTEM_LIBRARY)
 
 
 class Instruction:
@@ -279,7 +286,7 @@ inline void *gameAddress(uint32_t a) {{
 
 
 def main():
-    folder, out, names = pathlib.Path(sys.argv[1]), pathlib.Path(sys.argv[2]), sys.argv[3:]
+    folder, out, names = pathlib.Path(sys.argv[2]), pathlib.Path(sys.argv[3]), sys.argv[4:]
     game = Game(Elf(folder / 'game.elf'))
     game.find_addresses()
     game.replace(names)

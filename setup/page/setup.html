@@ -20,7 +20,7 @@
         <h2>What you need</h2>
         <ul>
             <li>A Wii U with the <strong>Aroma</strong> environment, and its SD card</li>
-            <li>A disc image (<strong>.iso</strong>) of your own US copy of Four Swords Adventures</li>
+            <li>A disc image (<strong>.iso</strong>) of your own {RELEASES} copy of Four Swords Adventures</li>
             <li>The <strong>BIOS file of your own Game Boy Advance</strong> (16 KB, often called <code>gba_bios.bin</code>)</li>
         </ul>
     </section>
@@ -48,7 +48,7 @@
             <div id="way-card"><button id="to-card" disabled>Write to the SD card</button>
                 <p>Choose the SD card itself when asked, not a folder on it. Copies the game too, which takes a few minutes. Your saved games stay as they are.</p></div>
             <div><button id="to-zip" class="plain" disabled>Download as a zip</button>
-                <p><strong>The zip doesn't include the game.</strong> Unpack it onto the SD card, then copy your ISO into <code>wiiu/apps/four-swords-reunited</code> yourself. It has to stay there, as the game is read from it while you play.</p></div>
+                <p><strong>The zip doesn't include the game.</strong> Unpack it onto the SD card, then copy your ISO into <code id="folder">wiiu/apps/four-swords-reunited</code> yourself. It has to stay there, as the game is read from it while you play.</p></div>
         </div>
         <progress id="progress" max="1" value="0" hidden></progress>
         <p id="says" role="status"></p>
@@ -60,7 +60,8 @@
     </footer>
 </main>
 <script>
-const PACKAGE = "PACKAGE";
+const PACKAGES = "PACKAGES"; // One for each release of the game
+let PACKAGE = null; // The one for the chosen disc
 /* files.js */
 /* disc.js */
 /* app.js */

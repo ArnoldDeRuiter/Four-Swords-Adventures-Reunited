@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Links the game's original code from the pieces that fsa-decomp splits the disc's program into.
 
-    setup/relink.py <fsa-decomp> <output folder> [address of the first section]
+    setup/relink.py <G4SE01 or G4SP01> <fsa-decomp> <output folder> [address of the first section]
 
 The result, game.elf, is the same program as on the disc, but it also says where every address is used. That's what
 embed.py needs for moving the game into a Wii U app. This compares the result with the disc's program, and fails if
@@ -24,8 +24,8 @@ def round_up(value, to):
 class Disc:
     """The disc's program: main.dol has a header with where each part is in the file and in memory."""
 
-    def __init__(self, decomp):
-        self.bytes = (decomp / 'orig/G4SE01/sys/main.dol').read_bytes()
+    def __init__(self, decomp, game):
+        self.bytes = (decomp / f'orig/{game}/sys/main.dol').read_bytes()
         h = struct.unpack_from('>57I', self.bytes, 0)
         parts = sorted((h[18 + i], h[36 + i], h[i]) for i in range(18) if h[36 + i])  # Address, size and place in the file
         if len(parts) != len(SECTIONS):
@@ -40,22 +40,24 @@ class Disc:
         return struct.unpack_from(f'>{size // 4}I', self.bytes, self.start[section] + address - self.place[section])
 
 
-def find_objects(decomp):
+def find_objects(decomp, game):
     """The pieces, in the order of fsa-decomp's own link."""
     ninja = (decomp / 'build.ninja').read_text().replace('$\n', ' ')
-    line = next(l for l in ninja.splitlines() if re.match(r'build build/G4SE01/main\.elf\b', l))
+    line = next((l for l in ninja.splitlines() if re.match(rf'build build/{game}/main\.elf\b', l)), None)
+    if not line:
+        sys.exit(f'fsa-decomp is set up for another release. Run "configure.py --version {game}" there')
     inputs = [w for w in line.split(':', 1)[1].split('|')[0].split() if w.endswith('.o')]
-    objects = [decomp / 'build/G4SE01/obj' / re.sub(r'^build/G4SE01/(src|obj|asm)/', '', w) for w in inputs]
+    objects = [decomp / f'build/{game}/obj' / re.sub(rf'^build/{game}/(src|obj|asm)/', '', w) for w in inputs]
     missing = [o for o in objects if not o.exists()]
     if missing:
         sys.exit(f"{len(missing)} pieces are missing, like {missing[0]}. Has fsa-decomp been built?")
     return [str(o) for o in objects]
 
 
-def linker_tables(decomp, disc, shift):
+def linker_tables(decomp, game, disc, shift):
     """Three tables that the original linker made itself, with the places of the sections. They're copied from the disc,
     with their addresses moved. Returns their places, the linker script's lines for them, and their words."""
-    symbols = (decomp / 'config/G4SE01/symbols.txt').read_text()
+    symbols = (decomp / f'config/{game}/symbols.txt').read_text()
     places, lines, expected = {}, {}, {}
     for name in ('_rom_copy_info', '_bss_init_info', '_eti_init_info'):
         found = re.search(rf'^{name} = (\S+):0x(\w+); // type:object size:0x(\w+)', symbols, re.M)
@@ -128,12 +130,12 @@ def compare(disc, elf, shift, expected):
 
 
 def main():
-    decomp, out = pathlib.Path(sys.argv[1]).resolve(), pathlib.Path(sys.argv[2]).resolve()
-    shift = (int(sys.argv[3], 0) if len(sys.argv) > 3 else FIRST) - FIRST
+    game, decomp, out = sys.argv[1], pathlib.Path(sys.argv[2]).resolve(), pathlib.Path(sys.argv[3]).resolve()
+    shift = (int(sys.argv[4], 0) if len(sys.argv) > 4 else FIRST) - FIRST
     out.mkdir(parents=True, exist_ok=True)
-    disc = Disc(decomp)
-    places, lines, expected = linker_tables(decomp, disc, shift)
-    link(out, linker_script(disc, shift, places, lines), find_objects(decomp))
+    disc = Disc(decomp, game)
+    places, lines, expected = linker_tables(decomp, game, disc, shift)
+    link(out, linker_script(disc, shift, places, lines), find_objects(decomp, game))
     sys.exit(not compare(disc, Elf(out / 'game.elf'), shift, expected))
 
 

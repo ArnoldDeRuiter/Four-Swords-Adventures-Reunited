@@ -236,8 +236,8 @@ void emptyContext(uint32_t *c) {
 // --- Starting the game ---
 
 uint32_t oldAddress(uint32_t a) {
-    if (a - (uint32_t)game_code < 0x458C00) return a - (uint32_t)game_code + 0x80003100;
-    if (a - (uint32_t)game_data < 0xE8300) return a - (uint32_t)game_data + 0x8045BD00;
+    if (a - (uint32_t)game_code < at::dataStart - at::codeStart) return a - (uint32_t)game_code + at::codeStart;
+    if (a - (uint32_t)game_data < at::dataEnd - at::dataStart) return a - (uint32_t)game_data + at::dataStart;
     if (a - (uint32_t)game_ram < GAME_MEMORY) return a - (uint32_t)game_ram + 0x80000000;
     return 0;
 }
@@ -276,4 +276,4 @@ static void gameMain() {
     note("The game's main function returned");
     game_PPCHalt();
 }
-void runGame() { startGame(gameMain, game_ram + 0x553F60); }
+void runGame() { startGame(gameMain, game_ram + (at::firstStack - 0x80000000)); }

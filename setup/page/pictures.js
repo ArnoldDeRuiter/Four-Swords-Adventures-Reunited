@@ -73,7 +73,7 @@ function ownIcon(picture) {
 }
 
 async function makePictures(disc, own) {
-    const [links, logo] = await disc.moviePictures('4swords_title_us.thp', [LINKS, LOGO]);
+    const [links, logo] = await disc.moviePictures(PACKAGE.game.movie, [LINKS, LOGO]);
     const title = cutOut(logo);
     return {
         icon: own ? ownIcon(own) : iconPicture(title, links),

@@ -90,11 +90,16 @@ hostCall:
     blr
 
 # oldMovie: the game's own decoder of movie pictures, whose first instruction now leads to ours
+.ifdef GAME_PAL
+.set OLD_MOVIE, 0x421FC4
+.else
+.set OLD_MOVIE, 0x42A958
+.endif
 .global oldMovie
 oldMovie:
     stwu 1,-32(1)
-    lis 12,game_code+0x42A958@ha
-    addi 12,12,game_code+0x42A958@l
+    lis 12,game_code+OLD_MOVIE@ha
+    addi 12,12,game_code+OLD_MOVIE@l
     mtctr 12
     bctr
 

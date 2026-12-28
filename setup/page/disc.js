@@ -1,6 +1,6 @@
 // Reading the game's disc image. Only the parts that are needed are read, as the whole is 1.4 GB
 
-const GAME = { id: 'G4SE01', name: 'The Legend of Zelda: Four Swords Adventures (US)' };
+const REGIONS = PACKAGES.map(p => p.game.region).join(' or ');
 
 class Disc {
     constructor(file) { this.file = file; }
@@ -21,8 +21,9 @@ class Disc {
         if (text.startsWith('CISO') || text.startsWith('RVZ') || text.startsWith('WIA') || text.startsWith('\x01\xC0\x0B\xB1'))
             return 'This is a compressed disc image. In Dolphin, right-click the game, choose "Convert File", and pick ISO.';
         if (magic !== 0xC2339F3D) return 'This isn\'t a GameCube disc image.';
-        if (text.startsWith('G4S') && text !== GAME.id) return 'This is Four Swords Adventures from another region. Only the US version works.';
-        if (text !== GAME.id) return `This is another game (${text}). It has to be ${GAME.name}.`;
+        this.package = PACKAGES.find(p => p.game.id === text);
+        if (!this.package && text.startsWith('G4S')) return `This is Four Swords Adventures from another region. It has to be the ${REGIONS} version.`;
+        if (!this.package) return `This is another game (${text}). It has to be The Legend of Zelda: Four Swords Adventures (${REGIONS}).`;
         if (start[7]) return 'This is another revision of the game, which hasn\'t been tried.';
         return null;
     }

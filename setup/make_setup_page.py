@@ -1,7 +1,9 @@
 #!/usr/bin/env python3
 """Makes the setup page: one web page that turns someone's own copy of the game into the Wii U app.
 
-    setup/make_setup_page.py <four-swords.rpx> <main.dol> <page to write>
+    setup/make_setup_page.py <page to write> <us or pal> <four-swords.rpx> <main.dol>...
+
+With the last three once for each release that the page is for. It picks the right one from the disc that someone chooses.
 
 The finished app contains the game's program, moved to other addresses. That program can't be shared, so everything in
 the app that is the same as on the disc is taken out here, and the page puts it back from the disc of whoever uses it.
@@ -17,7 +19,11 @@ HERE = pathlib.Path(__file__).resolve().parent
 COMPRESSED, SYMBOLS = 0x08000000, 2
 
 # Where the pieces of the game's program are on a GameCube, and what they're called in the app (see embed.py)
-PIECES = [('game_code', 0x80003100, 0x8045BD00), ('game_extab', 0x80005600, 0x80021840), ('game_data', 0x8045BD00, 0x80544000)]
+PIECES = {'us': [('game_code', 0x80003100, 0x8045BD00), ('game_extab', 0x80005600, 0x80021840), ('game_data', 0x8045BD00, 0x80544000)],
+          'pal': [('game_code', 0x80003100, 0x804764C0), ('game_extab', 0x80005600, 0x800219A0), ('game_data', 0x804764C0, 0x80562000)]}
+# The release of the game, the app's folder on the SD card, and the movie that the pictures are from
+GAMES = {'us': {'id': 'G4SE01', 'region': 'US', 'folder': 'four-swords-reunited', 'movie': '4swords_title_us.thp'},
+         'pal': {'id': 'G4SP01', 'region': 'PAL', 'folder': 'four-swords-reunited-pal', 'movie': '4swords_title_pal.thp'}}
 
 
 class App:
@@ -71,11 +77,11 @@ class Disc:
                 return struct.unpack_from('>I', self.file, at + address - start)[0]
 
 
-def take_out_game(app, disc):
+def take_out_game(app, disc, pieces):
     contents = {i: bytearray(app.content(i)) for i in range(len(app.sections))}
-    places = app.symbols([name for name, _, _ in PIECES])
+    places = app.symbols([name for name, _, _ in pieces])
     recipes, counts = [], [0, 0, 0]
-    for name, first, end in PIECES:
+    for name, first, end in pieces:
         number = next(i for i, s in enumerate(app.sections) if s[2] & 2 and s[1] == 1 and s[3] <= places[name] < s[3] + len(contents[i]))
         data, start = contents[number], places[name] - app.sections[number][3]
         kinds = bytearray()
@@ -109,25 +115,33 @@ def take_out_game(app, disc):
     return contents, recipes
 
 
-def main():
-    app, disc = App(pathlib.Path(sys.argv[1])), Disc(pathlib.Path(sys.argv[2]))
-    contents, recipes = take_out_game(app, disc)
+def make_package(release, rpx, program):
+    app, disc = App(rpx), Disc(program)
+    contents, recipes = take_out_game(app, disc, PIECES[release])
     table, = struct.unpack_from('>I', app.file, 32)
-    package = {
+    return {
+        'game': GAMES[release],
         'header': base64.b64encode(app.file[:table]).decode(),
         'sections': [{'header': list(s), 'content': base64.b64encode(zlib.compress(bytes(contents[i]), 9)).decode() if contents[i] else ''}
                      for i, s in enumerate(app.sections)],
         'recipes': recipes,
-        'package': package_layout(pathlib.Path(sys.argv[1]).with_suffix('.wuhb')),
+        'package': package_layout(rpx.with_suffix('.wuhb')),
         'program': {'size': len(disc.file), 'crc': zlib.crc32(disc.file)},
     }
+
+
+def main():
+    out, given = pathlib.Path(sys.argv[1]), sys.argv[2:]
+    packages = [make_package(release, pathlib.Path(rpx), pathlib.Path(program))
+                for release, rpx, program in zip(given[::3], given[1::3], given[2::3])]
     page = (HERE / 'page/setup.html').read_text()
     for name in ('style.css', 'disc.js', 'app.js', 'pictures.js', 'files.js', 'page.js'):
         page = page.replace(f'/* {name} */', (HERE / 'page' / name).read_text())
-    page = page.replace('"PACKAGE"', json.dumps(package))
-    pathlib.Path(sys.argv[3]).parent.mkdir(parents=True, exist_ok=True)
-    pathlib.Path(sys.argv[3]).write_text(page)
-    print(f'{sys.argv[3]}: {len(page) / 1e6:.1f} MB')
+    regions = ' or '.join(p['game']['region'] for p in packages)
+    page = page.replace('{RELEASES}', regions).replace('"PACKAGES"', json.dumps(packages))
+    out.parent.mkdir(parents=True, exist_ok=True)
+    out.write_text(page)
+    print(f'{out}: {len(page) / 1e6:.1f} MB, for {regions}')
 
 
 if __name__ == '__main__':

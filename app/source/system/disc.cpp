@@ -1,5 +1,6 @@
 #include "disc.h"
 #include "folder.h"
+#include "region.h"
 #include "system.h"
 #include <algorithm>
 #include <cstring>
@@ -38,7 +39,7 @@ const char *openDisc() {
     }
     uint8_t name[32];
     if (!disc || !readDisc(name, 32, 0)) return "The ISO of the game can't be read.";
-    if (memcmp(name, "G4SE01", 6)) return "The ISO isn't the US version of Four Swords Adventures.";
+    if (memcmp(name, GAME_ID, 6)) return "The ISO isn't the " GAME_REGION " version of Four Swords Adventures.";
     return nullptr;
 }
 

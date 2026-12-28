@@ -144,7 +144,7 @@ void readTestScript() {
 
 static void *testAddress(uint32_t a) {
     // Also what the game allocated, which is after its own variables
-    return a >= 0x80543FE8 ? game_ram + (a - 0x80000000) : gameAddress(a);
+    return a >= at::allocated ? game_ram + (a - 0x80000000) : gameAddress(a);
 }
 
 static void movePlayer(uint32_t player, float x, float y) {

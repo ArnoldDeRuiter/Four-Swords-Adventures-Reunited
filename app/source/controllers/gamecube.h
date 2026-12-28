@@ -7,10 +7,19 @@
 
 static const int ADAPTER_REPORT = 37; // 0x21, then nine bytes for each port
 
+// The right stick or C-Stick chooses a formation: one of four directions, after the GBA's buttons and KEY_MENU
+enum : uint32_t { FORMATION_UP = 0x20000, FORMATION_DOWN = 0x40000, FORMATION_LEFT = 0x80000, FORMATION_RIGHT = 0x100000,
+    FORMATIONS = FORMATION_UP | FORMATION_DOWN | FORMATION_LEFT | FORMATION_RIGHT };
+inline uint32_t formationKey(float x, float y) { // Pushed all the way is 1. Nothing in between two directions, as in the game
+    const float across = x < 0 ? -x : x, along = y < 0 ? -y : y;
+    if (std::max(across, along) < 0.5f || std::min(across, along) > std::max(across, along) * 0.414f) return 0;
+    return across > along ? x > 0 ? FORMATION_RIGHT : FORMATION_LEFT : y > 0 ? FORMATION_UP : FORMATION_DOWN;
+}
+
 struct GameCubePort {
     bool there = false;
-    int center[2], rest[2]; // Where the sticks and triggers are when let go, taken when it's plugged in
-    uint16_t keys = 0; // GBA keys: A, B, Select, Start, Right, Left, Up, Down, R, L from bit 0
+    int center[4], rest[2]; // Where the sticks and triggers are when let go, taken when it's plugged in
+    uint32_t keys = 0; // GBA keys: A, B, Select, Start, Right, Left, Up, Down, R, L from bit 0, and the C-Stick's formation
 
     void read(const uint8_t *b) {
         // Bits 4 and 5 say there's a controller, with a wire or without
@@ -22,20 +31,21 @@ struct GameCubePort {
         if (!there) {
             there = true;
             // One held while it's plugged in would be off by that much for good
-            for (int i = 0; i < 2; i++) center[i] = abs(b[3 + i] - 128) < 40 ? b[3 + i] : 128, rest[i] = b[7 + i] < 70 ? b[7 + i] : 35;
+            for (int i = 0; i < 4; i++) center[i] = abs(b[3 + i] - 128) < 40 ? b[3 + i] : 128;
+            for (int i = 0; i < 2; i++) rest[i] = b[7 + i] < 70 ? b[7 + i] : 35;
         }
         uint32_t k = 0;
         if (b[1] & 0x01) k |= 1 << 0; // A
         if (b[1] & 0x02) k |= 1 << 1; // B
-        if (b[2] & 0x02) k |= 1 << 2; // Z is Select
+        if ((b[2] & 0x02) || (b[1] & 0x04)) k |= 1 << 2; // Z and X are Select
         if (b[2] & 0x01) k |= 1 << 3; // Start
         if (b[1] & 0x20) k |= 1 << 4;
         if (b[1] & 0x10) k |= 1 << 5;
         if (b[1] & 0x80) k |= 1 << 6;
         if (b[1] & 0x40) k |= 1 << 7;
-        // The triggers count well before their click at the end
+        // Y is L, too. The triggers count well before their click at the end
         if ((b[2] & 0x04) || b[8] > rest[1] + 60) k |= 1 << 8;
-        if ((b[2] & 0x08) || b[7] > rest[0] + 60) k |= 1 << 9;
+        if ((b[2] & 0x08) || (b[1] & 0x08) || b[7] > rest[0] + 60) k |= 1 << 9;
         if (!(k & 0xF0)) {
             // The stick as eight equal directions
             int x = b[3] - center[0], y = b[4] - center[1], most = std::max(abs(x), abs(y));
@@ -44,7 +54,7 @@ struct GameCubePort {
                 if (abs(y) * 1000 > most * 414) k |= y > 0 ? 1 << 6 : 1 << 7;
             }
         }
-        keys = k;
+        keys = k | formationKey((b[5] - center[2]) / 90.0f, (b[6] - center[3]) / 90.0f);
     }
 };
 

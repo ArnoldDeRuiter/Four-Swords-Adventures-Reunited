@@ -22,6 +22,8 @@ namespace at {
         // The link to the GBAs
         __GBA = 0x804B9BA0,
         __GBAX01 = 0x80075D94,
+        controllerOf = 0x8008E328, // Our names, also the next
+        afterAskingForFormation = 0x8024AF2C,
         gbaChannels = 0x804DB798, // The game's record of each player's GBA, 0xE0 bytes each
         // The graphics library
         GXInitTexObjCI = 0x8005D92C,

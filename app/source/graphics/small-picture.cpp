@@ -96,13 +96,17 @@ static bool shrink(const PartOf *game) { // Or the last one again
 }
 void drawSmall(const PartOf &game) {
     static uint32_t last = 0;
-    const uint32_t every = smallEvery;
-    if (!every || (graphicsFrames - last < every && !menuIsShown()) || !make()) return; // With the menu it may be the last for long
+    const int every = smallEvery;
+    if (every < 0) { // Nobody wants it now, but if the menu opens, this is what's under it
+        if (make()) drawInto(half, game), halfDrawn = true;
+        return;
+    }
+    if (!every || (graphicsFrames - last < uint32_t(every) && !menuIsShown()) || !make()) return; // With the menu it may be the last for long
     // Kept in step, or a late picture would make all later ones late
-    if (shrink(&game)) last = graphicsFrames - last < every * 2 ? last + every : graphicsFrames;
+    if (shrink(&game)) last = graphicsFrames - last < uint32_t(every) * 2 ? last + every : graphicsFrames;
 }
 void drawSmallAgain() {
-    if (!smallEvery || !halfDrawn) return;
+    if (smallEvery <= 0 || !halfDrawn) return;
     GX2SetContextState(context); // The game's, as the screens keep what they draw into in theirs
     shrink(nullptr);
 }

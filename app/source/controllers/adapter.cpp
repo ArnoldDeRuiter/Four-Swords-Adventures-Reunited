@@ -108,10 +108,10 @@ void adapterRumble(uint32_t which) {
     if (HIDWrite(handle, motors, 5, done, nullptr) < 0) telling = false;
     else told = which;
 }
-uint16_t gameCubeKeys(int port, bool &connected) {
+uint32_t gameCubeKeys(int port, bool &connected) {
     OSLockMutex(&lock);
     connected = ports[port].there;
-    uint16_t keys = ports[port].keys;
+    uint32_t keys = ports[port].keys;
     OSUnlockMutex(&lock);
     return keys;
 }

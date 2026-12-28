@@ -27,6 +27,7 @@
 #include "rumble.h"
 #include "handhelds.h"
 #include "tv-packer.h"
+#include "drawn-packer.h"
 #include "sound.h"
 #include "gba-sound.h"
 #include "system.h"
@@ -39,7 +40,7 @@ static volatile bool stopping = false;
 struct Growth {
     uint64_t last = 0;
     uint64_t since(uint64_t now) {
-        uint64_t grown = now - last;
+        uint64_t grown = now < last ? now : now - last; // It begins again when a 3DS's app does
         last = now;
         return grown;
     }
@@ -232,6 +233,30 @@ static void addControllers() {
         tvBytes.since(h.tvBytes) / 1000.0f, float(tvPackets.since(h.tvPackets)), float(tvAgain.since(h.tvAgain)), float(tvNeedless.since(h.tvNeedless)),
         float(unfinished.since(h.tvUnfinished)), float(shown.since(h.tvShown)), (unsigned)h.tvTook, (unsigned)tvPackerStats.most, (int)h.tvQuality, float(best.since(h.tvBest)),
         float(music.since(h.music)));
+    static Growth drawings, loads, drawnBytes, drawnTime, cant, copied;
+    const DrawnStats &d = drawnStats;
+    const float made = drawings.since(d.drawings), things = loads.since(d.loads), couldnt = cant.since(d.cant);
+    add("\n   DRAWN ON A 3DS: %.0f drawings of %.1f KB, %.0f times things for later, %.0f times not possible (%s); %.1f ms in all, %.2f at most so far, %.2f of the game's; "
+        "%u textures and %u maps with %u KB so far; began %u times, ended %u; %u shimmers left out; so far: %s",
+        made, made ? drawnBytes.since(d.bytes) / 1000.0f / made : drawnBytes.since(d.bytes), things, couldnt, couldnt && d.why ? d.why : "-", drawnTime.since(d.microseconds) / 1000.0f,
+        d.most / 1000.0f, copied.since(d.copied) / 1000.0f, (unsigned)d.textures, (unsigned)d.meshes, unsigned(d.squeezed / 1000), (unsigned)d.begun, (unsigned)d.ended, (unsigned)d.shimmers, drawnTroubles());
+    static Growth notDrawn, gbaPictures, gbaLeftOut, gbaPackets, gbaTwice, gbaBytes, gbaLoose;
+    static Growth missed, late;
+    add("\n   NOT DRAWN BY IT for %.2f s; %.0f pictures left out, %.0f took too long to make; %u textures were changed too early so far", notDrawn.since(h.notDrawn) / 1000000.0f, float(missed.since(d.missed)), float(late.since(d.late)), (unsigned)d.overwrites);
+    add("\n   GBA ON A 3DS: %.0f pictures and %.0f left out, %.0f packets and %.0f a second time, %.1f KB that would be %.1f", float(gbaPictures.since(h.gbaPictures)), float(gbaLeftOut.since(h.gbaLeftOut)),
+        float(gbaPackets.since(h.gbaPackets)), float(gbaTwice.since(h.gbaTwice)), gbaBytes.since(h.gbaBytes) / 1000.0f, gbaLoose.since(h.gbaLoose) / 1000.0f);
+    add("\n   SHARED: %s", sharingNotes());
+    for (int i = 0; i < HANDHELDS; i++) {
+        static Growth shownBy[HANDHELDS], againTo[HANDHELDS];
+        HandheldNotes n;
+        if (!handheldNotes(i, n)) continue;
+        add("\n   3DS %d: %s%s%s%s; showed %u, %u packets again; drawn after %.1f ms, %.1f at most; not heard for %.1f ms at most; %.1f%% lost lately, %u mended with %u; says %08x", i + 1,
+            n.there ? "there" : "gone", n.watches ? ", TV" : "", n.fast ? ", 60" : ", 30", n.music ? ", sound" : "", (unsigned)shownBy[i].since(n.shown),
+            (unsigned)againTo[i].since(n.again), n.took / 1000.0f, n.longest / 1000.0f, n.silence / 1000.0f, n.loss / 10.0f, (unsigned)n.mended,
+            (unsigned)n.mends, (unsigned)n.about);
+        if (n.drawing) add("; draws itself: chip %.1f ms, processor %.1f ms", (n.drawing >> 16) / 100.0f, (n.drawing & 0xFFFF) / 100.0f);
+        if (n.tells) add("; TV sound began %u times, %u holes, %u packets not sent", (unsigned)n.begun, (unsigned)n.holes, (unsigned)n.errors);
+    }
     add("\n   CONTROLLERS: %s; batteries %d %d %d %d; adapter %s, %u reports, %u errors", seatText, batteries[0], batteries[1],
         batteries[2], batteries[3], adapterThere ? "there" : "not there", (unsigned)adapterReports,
         (unsigned)adapterErrors);

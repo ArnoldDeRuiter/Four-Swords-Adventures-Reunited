@@ -22,6 +22,8 @@ struct Test {
     bool fullMist = false, allSoft = false; // Never draws soft things smaller, or always
     bool apart = false; // Sends mist and sparks one by one
     uint32_t handheldAt = ~0u; // Acts as if a 3DS joined
+    int handhelds = 1; // Or two
+    bool handheldDraws = false; // And draws the TV's picture itself
     uint32_t traceFrame = 0; // Logs who draws in this one
     uint32_t slowFrom = ~0u, slowBy = 0; // Milliseconds more for each picture, like the console when it's busy
 };

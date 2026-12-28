@@ -13,6 +13,7 @@ class PictureReader {
 public:
     static const int HEIGHT = 240, ROWS = 15;
     bool draws = true; // Only for measuring
+    bool turned = false; // Before begin(): for planes() instead of piece()
 
     // Reads everything before the picture. Returns where the rows begin, or null if it's of another kind
     const uint8_t *begin(const uint8_t *p, const uint8_t *end) {
@@ -38,8 +39,8 @@ public:
         input = { p, end, 0, 0 };
         int before[3] = {};
         for (int x = from; x < to; x += 16) {
-            for (int i = 0; i < 4; i++) block(light[i], 0, before[0]);
-            const bool blue = block(color[0], 1, before[1]), red = block(color[1], 2, before[2]);
+            for (int i = 0; i < 4; i++) block<false>(light[i], 8, 0, before[0]);
+            const bool blue = block<false>(color[0], 8, 1, before[1]), red = block<false>(color[1], 8, 2, before[2]);
             uint16_t *to = screen + x * HEIGHT + HEIGHT - 1 - number * 16;
             if (!draws) continue;
             if (blue && red) draw<true>(to);
@@ -47,7 +48,53 @@ public:
         }
     }
 
+    // The same into three planes for the 3DS's color chip (Y2R): the light of all dots, and blue and red of each four. They lie as the screen
+    // does, a line for each column of the picture and upwards, so that the chip can write right into the screen's memory
+    static const int LIGHTS = 320 * HEIGHT, COLORS = LIGHTS / 4;
+    void planes(const uint8_t *p, const uint8_t *end, int number, int from, int to, uint8_t *lights, uint8_t *blue, uint8_t *red) {
+        input = { p, end, 0, 0 };
+        int before[3] = {};
+        for (int x = from; x < to; x += 16) {
+            for (int i = 0; i < 4; i++) {
+                uint8_t *const at = lights + (x + (i & 1) * 8) * HEIGHT + HEIGHT - 8 - number * 16 - (i >> 1) * 8;
+                block<true>(at, HEIGHT, 0, before[0]);
+                dither(at);
+            }
+            const int where = x / 2 * (HEIGHT / 2) + HEIGHT / 2 - 8 - number * 8;
+            block<true>(blue + where, HEIGHT / 2, 1, before[1]);
+            block<true>(red + where, HEIGHT / 2, 2, before[2]);
+        }
+    }
+    static const int MORE = 48; // What the chip should add to red and blue besides, in 32nds: with dither() that rounds them right
+    static void convert(const uint8_t *lights, const uint8_t *blue, const uint8_t *red, uint16_t *screen, int gain = 256) { // What the chip does, if it can't be used
+        for (int x = 0; x < 320; x++)
+            for (int y = 0; y < HEIGHT; y++) {
+                const int l = *lights++, i = x / 2 * (HEIGHT / 2) + y / 2, u = blue[i] - 128, v = red[i] - 128;
+                const int r = limited(l + ((v * 359 + MORE * 8) >> 8)), g = limited(l - ((u * 88 + v * 183) >> 8)), b = limited(l + ((u * 454 + MORE * 8) >> 8));
+                *screen++ = limited(r * gain >> 8) >> 3 << 11 | limited(g * gain >> 8) >> 2 << 5 | limited(b * gain >> 8) >> 3;
+            }
+    }
+
 private:
+    static uint32_t addAll(uint32_t a, uint32_t b) { // Four numbers of 8 bits
+#ifdef __ARM_FEATURE_SIMD32
+        return __uqadd8(a, b);
+#else
+        uint32_t r = 0;
+        for (int i = 0; i < 32; i += 8) r |= uint32_t(std::min<uint32_t>((a >> i & 255) + (b >> i & 255), 255)) << i;
+        return r;
+#endif
+    }
+    static void dither(uint8_t *to) { // The screen has fewer steps than the picture, so neighbors round differently, which hides that
+        for (int y = 0; y < 8; y++, to += HEIGHT) {
+            uint32_t a, b;
+            const uint32_t more = y & 1 ? 0x01020102 : 0x03000300;
+            memcpy(&a, to, 4), memcpy(&b, to + 4, 4);
+            a = addAll(a, more), b = addAll(b, more);
+            memcpy(to, &a, 4), memcpy(to + 4, &b, 4);
+        }
+    }
+
     struct Table {
         uint16_t fast[512]; // Length and value for the next 9 bits, or 0 if it's longer
         int16_t whole[512]; // With the number after it: bits in all, zeros before it (4 bits each) and the number. 0 if that's longer
@@ -111,7 +158,7 @@ private:
         static const float factor[8] = { 1, 1.387039845f, 1.306562965f, 1.175875602f, 1, 0.785694958f, 0.541196100f, 0.275899379f };
         Step *to = steps[*d++ & 3];
         for (int i = 0; i < 64; i++) {
-            const int n = order(i);
+            const int one = order(i), n = turned ? one % 8 * 8 + one / 8 : one;
             to[i].by = int32_t(*d++ * factor[n / 8] * factor[n % 8] * 512 + 0.5f); // 12 bits below the point, less 3 for the transform
             to[i].marks = n | 256u << (n % 8) | (n > 7 ? 65536u << (n % 8) : 0) | (n > 31 ? 1u << 24 : 0);
         }
@@ -146,7 +193,8 @@ private:
         d += n;
         return true;
     }
-    bool block(uint8_t *to, int part, int &before) { // Returns whether it has only one color
+    // Turned: each line that's written is one of the picture's columns, upwards. Returns whether it has only one color
+    template <bool TURNED> bool block(uint8_t *to, int stride, int part, int &before) {
         const Table &dc = tables[0][part > 0], &ac = tables[1][part > 0];
         const Step *step = steps[quality[part]];
         Input in = input;
@@ -181,13 +229,15 @@ private:
         }
         input = in;
         if (!marks) { // One color, as much of the picture is
-            memset(to, limited(first >> 12), 64);
+            if (!TURNED) return memset(to, limited(first >> 12), 64), true;
+            const uint32_t four = limited(first >> 12) * 0x01010101u;
+            for (int y = 0; y < 8; y++, to += stride) memcpy(to, &four, 4), memcpy(to + 4, &four, 4);
             return true;
         }
         c[0] = first;
         const uint32_t used = marks >> 8 & 255, columns = marks >> 16 & 255; // Which have any, and which more than their first
-        if (marks >> 24) transform<false>(c, columns, used, to);
-        else transform<true>(c, columns, used, to);
+        if (marks >> 24) transform<false, TURNED>(c, columns, used, to, stride);
+        else transform<true, TURNED>(c, columns, used, to, stride);
         return false;
     }
     static int limited(int v) {
@@ -229,18 +279,21 @@ private:
         return limited(v >> 12);
 #endif
     }
-    template <bool HALF> static void transform(int32_t *c, uint32_t columns, uint32_t used, uint8_t *to) {
+    template <bool HALF, bool TURNED> static void transform(int32_t *c, uint32_t columns, uint32_t used, uint8_t *to, int stride) {
+        if (!TURNED) stride = 8;
         if (!columns) { // All lines are the same
-            const auto put = [to](int x, int32_t v) { to[x] = dot(v); };
+            const auto put = [to](int x, int32_t v) { to[TURNED ? 7 - x : x] = dot(v); };
             if (used & 0xF0) eight<1, false>(c, put);
             else eight<1, true>(c, put);
-            for (int y = 1; y < 8; y++) memcpy(to + y * 8, to, 8);
+            uint32_t a, b;
+            memcpy(&a, to, 4), memcpy(&b, to + 4, 4);
+            for (int y = 1; y < 8; y++) to += stride, memcpy(to, &a, 4), memcpy(to + 4, &b, 4);
             return;
         }
         if (!(used & 0xFE)) { // Each line has one color
-            eight<8, HALF>(c, [to](int y, int32_t v) {
+            eight<8, HALF>(c, [to, stride](int y, int32_t v) {
                 const uint32_t four = dot(v) * 0x01010101u;
-                memcpy(to + y * 8, &four, 4), memcpy(to + y * 8 + 4, &four, 4);
+                memcpy(to + y * stride, &four, 4), memcpy(to + y * stride + 4, &four, 4);
             });
             return;
         }
@@ -248,11 +301,11 @@ private:
             if (columns >> x & 1) eight<8, HALF>(c + x, [to = c + x](int y, int32_t v) { to[y * 8] = v; });
             else if ((used >> x & 1) || !x) for (int y = 1; y < 8; y++) c[y * 8 + x] = c[x];
         }
-        if (used & 0xF0) lines<false>(c, to);
-        else lines<true>(c, to);
+        if (used & 0xF0) lines<false, TURNED>(c, to, stride);
+        else lines<true, TURNED>(c, to, stride);
     }
-    template <bool HALF> static void lines(const int32_t *c, uint8_t *to) {
-        for (int y = 0; y < 8; y++, c += 8, to += 8) eight<1, HALF>(c, [to](int x, int32_t v) { to[x] = dot(v); });
+    template <bool HALF, bool TURNED> static void lines(const int32_t *c, uint8_t *to, int stride) {
+        for (int y = 0; y < 8; y++, c += 8, to += stride) eight<1, HALF>(c, [to](int x, int32_t v) { to[TURNED ? 7 - x : x] = dot(v); });
     }
     // Two numbers with 16 bits each, for two dots. The processor adds and limits both at once
     static uint32_t both(int v) {

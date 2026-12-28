@@ -3,7 +3,7 @@
 #include <atomic>
 #include <cstdint>
 const int SMALL_WIDTH = 320, SMALL_HEIGHT = 240, SMALL_LINE = SMALL_WIDTH * 4;
-extern std::atomic<int> smallEvery; // One of so many of the TV's frames, or 0 for none
+extern std::atomic<int> smallEvery; // One of so many of the TV's frames, 0 for none, or -1 to only keep the last one for the menu
 
 const uint8_t *newestSmall(); // For one thread: the newest that's done, or null if there's no new one. It stays as it is until
                               // the next. Red, green, blue and unused, a byte each

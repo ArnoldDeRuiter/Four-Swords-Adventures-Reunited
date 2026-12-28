@@ -78,6 +78,8 @@ static void readLine(const char *line) {
     }
     else if (sscanf(line, "look %u", &frame) == 1) test.lookAt = frame;
     else if (sscanf(line, "handheld %u", &frame) == 1) test.handheldAt = frame;
+    else if (!strncmp(line, "handheld-two", 12)) test.handhelds = 2;
+    else if (!strncmp(line, "handheld-draws", 14)) test.handheldDraws = true;
     else if (is("sharp")) test.sharp = true;
     else if (sscanf(line, "menu %u %59s", &frame, menuKeys) == 2) menuAt = frame;
     else if (sscanf(line, "rumble %u %u", &frame, &a) == 2) rumbleFrom = frame, rumbleFor = a;

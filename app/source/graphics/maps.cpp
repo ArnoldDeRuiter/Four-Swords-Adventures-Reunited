@@ -7,6 +7,7 @@
 #include <vector>
 #include <coreinit/memdefaultheap.h>
 #include "commands.h"
+#include "drawn-packer.h"
 #include "game-names.h"
 #include "system.h"
 #include "test-script.h"
@@ -124,8 +125,9 @@ static void letGo(Layer &l) {
     l.commands = nullptr;
 }
 static void freeOld() {
+    const uint32_t read = oldestRead(); // For a 3DS, on another thread. With two under way there's hardly a moment without one
     for (size_t i = 0; i < leaving.size();) {
-        if (graphicsFrames - leaving[i].first < 8) {
+        if (graphicsFrames - leaving[i].first < 8 || int32_t(leaving[i].first - read) >= -1) {
             i++;
             continue;
         }

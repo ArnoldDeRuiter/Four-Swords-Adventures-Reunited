@@ -103,7 +103,7 @@ struct Gx {
     struct Versions {
         uint32_t bp[BP_GROUPS] = {}, layout = 0, coords = 0, viewport = 0, constants = 0; // Layout: of the vertices. Coords: how textures are laid on
     };
-    static inline uint32_t lastVersion = 0;
+    static inline uint32_t lastVersion = 0, lastApart = 0;
     static BpGroup groupOf(uint32_t reg) {
         return reg == 0 ? MODE : reg < 0x06 ? NO_GROUP : reg < 0x22 ? STAGES : reg < 0x25 ? NO_GROUP : reg < 0x44 ? OUTPUT : reg == 0x59 ? OFFSET :
             reg == 0x64 || reg == 0x65 ? PALETTE : reg < 0x80 ? NO_GROUP : reg < 0x94 ? MAPS_1 : reg < 0x98 ? PLACES_1 : reg < 0xB4 ? MAPS_2 :
@@ -123,14 +123,14 @@ struct Gx {
         return all.of;
     }
     void renewVersions() { // When the values came from somewhere else
-        for (uint32_t &v : versions.bp) v = ++lastVersion;
-        versions.layout = versions.coords = versions.viewport = versions.constants = ++lastVersion;
+        for (uint32_t &v : versions.bp) v = ++(apart ? lastApart : lastVersion);
+        versions.layout = versions.coords = versions.viewport = versions.constants = ++(apart ? lastApart : lastVersion);
     }
 
     void setLayout(uint32_t &to, uint32_t v) {
         if (to == v) return;
         to = v;
-        versions.layout = ++lastVersion;
+        versions.layout = ++(apart ? lastApart : lastVersion);
     }
     void setCp(uint32_t reg, uint32_t v) {
         int n = reg & 15;
@@ -143,7 +143,7 @@ struct Gx {
                 if (now == vcd) break;
                 vcd = now;
                 sizesKnown = 0;
-                versions.layout = ++lastVersion;
+                versions.layout = ++(apart ? lastApart : lastVersion);
                 break;
             }
             case 7:
@@ -161,7 +161,7 @@ struct Gx {
         mask = 0xFFFFFF;
         if (now != was) {
             bp[reg] = now;
-            versions.bp[kind & 0x7F] = ++lastVersion;
+            versions.bp[kind & 0x7F] = ++(apart ? lastApart : lastVersion);
         }
         if (!(kind & 0x80)) return;
         if (reg >= 0xE0 && reg < 0xE8) setColor(reg - 0xE0, v);
@@ -174,7 +174,7 @@ struct Gx {
         auto part = [](uint32_t x) { return int16_t(int16_t(x << 5) >> 5); };
         int16_t &one = c[which & 1 ? 2 : 0], &two = c[which & 1 ? 1 : 3]; // Blue and green, or red and alpha
         const int16_t first = part(v), second = part(v >> 12);
-        if (constant && (one != first || two != second)) versions.constants = ++lastVersion;
+        if (constant && (one != first || two != second)) versions.constants = ++(apart ? lastApart : lastVersion);
         one = first, two = second;
     }
     [[gnu::noinline]] void setSpecial(uint32_t reg, uint32_t v) {
@@ -197,8 +197,8 @@ struct Gx {
             const uint32_t v = get(from + i * 4, 4);
             if (xf[at] == v) continue;
             xf[at] = v;
-            if (at >= VIEWPORT && at < VIEWPORT + 6) versions.viewport = ++lastVersion;
-            else if (at < 0x400 || (at >= 0x500 && at < 0x600) || at >= 0x1000) versions.coords = ++lastVersion;
+            if (at >= VIEWPORT && at < VIEWPORT + 6) versions.viewport = ++(apart ? lastApart : lastVersion);
+            else if (at < 0x400 || (at >= 0x500 && at < 0x600) || at >= 0x1000) versions.coords = ++(apart ? lastApart : lastVersion);
         }
     }
 
@@ -230,7 +230,7 @@ struct Gx {
             }
             else if (op == 0x61) {
                 if (left < 4) return start;
-                if (!list && noRoom && p[0] == COPY && (p[2] & 0x40) && noRoom()) { // A picture is done, but can't be shown yet
+                if (!list && !apart && noRoom && p[0] == COPY && (p[2] & 0x40) && noRoom()) { // A picture is done, but can't be shown yet
                     paused = true;
                     return start;
                 }
@@ -258,6 +258,7 @@ struct Gx {
                 if (left < 8) return start;
                 uint32_t at = get(p, 4), size = get(p + 4, 4);
                 const uint8_t *from = memory(at);
+                if (apart && from && !memory(at + size - 1)) from = nullptr; // The game may write something else there meanwhile
                 lists++;
                 if (onList) onList(*this, at, size);
                 if (from && !list) run(from, from + size, true);
@@ -272,7 +273,7 @@ struct Gx {
                 run(from, from + get(p + 4, 4), true);
                 stable = 0;
                 p += 12;
-                if (pause && !list && pause()) {
+                if (pause && !list && !apart && pause()) {
                     paused = true;
                     return p;
                 }
@@ -285,7 +286,7 @@ struct Gx {
                 vertices += n;
                 if (onDraw && n) onDraw(*this, op >> 3 & 7, op & 7, n, p + 2, size);
                 p += 2 + n * size;
-                if (pause && !list && pause()) {
+                if (pause && !list && !apart && pause()) {
                     paused = true;
                     return p;
                 }
@@ -310,4 +311,5 @@ struct Gx {
     int sizes[8] = {};
     uint32_t sizesKnown = 0;
     Versions versions; // At the end, as saved pictures begin with the rest
+    bool apart = false; // It carries out a copy of the commands on another thread (drawn-packer.cpp), so it never stops for others
 };

@@ -18,7 +18,7 @@ APP_TV_SPLASH  := $(wildcard ../private/art/tv.png)
 APP_DRC_SPLASH := $(wildcard ../private/art/gamepad.png)
 include $(DEVKITPRO)/wut/share/wut_rules
 
-BUILD     := build/$(if $(CHECK),check,play)
+BUILD     := build/$(if $(CHECK),check,play)$(if $(SHARE_FROM),-share$(SHARE_FROM))$(if $(RADIO),-radio$(RADIO))
 APP       := $(BUILD)/four-swords
 DECOMP    := ../private/fsa-decomp
 GAME_CODE := ../private/game-code/original
@@ -28,12 +28,12 @@ EMULATOR  := ../gba/build-wiiu/emulator.o
 FOLDERS := $(wildcard source/*)
 HEADERS := $(wildcard source/*/*.h ../handheld/*.h) $(BUILD)/game.h
 OBJECTS := $(addprefix $(BUILD)/,game.o switch.o main.o interrupts.o disc.o unused.o log.o report.o crash.o test-script.o \
-    commands.o maps.o draw.o draw-start.o batches.o soft-layers.o two-in-one.o copies.o small-picture.o textures.o kept-vertices.o tv.o letters.o screen.o gx_vertex.o movies.o sound.o sound-chip.o gba-sound.o card.o players.o handhelds.o tv-packer.o ports.o adapter.o menu.o rumble.o choices.o gba.o) $(EMULATOR)
+    commands.o maps.o draw.o draw-start.o batches.o soft-layers.o two-in-one.o copies.o small-picture.o textures.o kept-vertices.o tv.o letters.o screen.o gx_vertex.o movies.o sound.o sound-chip.o gba-sound.o card.o players.o handhelds.o tv-packer.o drawn-packer.o ports.o adapter.o menu.o rumble.o choices.o gba.o) $(EMULATOR)
 VPATH   := $(FOLDERS)
 $(shell mkdir -p $(BUILD))
 
 INCLUDES := $(addprefix -I,$(FOLDERS)) -I$(BUILD) -I$(WUT_ROOT)/include
-FLAGS    := -g $(MACHDEP) -D__WIIU__ -D__WUT__ $(if $(CHECK),-DCHECK_PICTURES)
+FLAGS    := -g $(MACHDEP) -D__WIIU__ -D__WUT__ $(if $(CHECK),-DCHECK_PICTURES) $(if $(SHARE_FROM),-DSHARE_FROM=$(SHARE_FROM)) $(if $(RADIO),-DRADIO=$(RADIO))
 CFLAGS   := -O2 $(FLAGS) $(INCLUDES)
 CXXFLAGS := -O2 -fwrapv -Wall $(FLAGS) $(INCLUDES)
 LDFLAGS  := -g $(MACHDEP) $(RPXSPECS) -L$(WUT_ROOT)/lib

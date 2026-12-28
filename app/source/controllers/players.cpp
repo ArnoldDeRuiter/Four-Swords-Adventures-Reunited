@@ -20,7 +20,7 @@
 
 static Seats seats;
 static int lastUsed[4] = { -1, -1, -1, -1 }; // The controller that each player last pressed something on, which rumbles
-uint32_t buttonPresses[4];
+uint32_t buttonPresses[4], formationsWanted[4];
 char seatText[100] = "";
 
 // What each controller holds down
@@ -240,7 +240,8 @@ void updatePlayers() {
         static uint32_t last[4], ignored[4]; // Buttons still held from the menu, until they're let go
         ignored[i] = (inMenu ? ~0u : ignored[i]) & held[i];
         const uint32_t own = late(i, held[i] & ~ignored[i] & (KEY_MENU - 1), inMenu);
-        const uint32_t pressed = inMenu ? 0 : own | testPress(i + 1).buttons;
+        const uint32_t tested = testPress(i + 1).buttons, pressed = inMenu ? 0 : own | (tested & (KEY_MENU - 1));
+        formationsWanted[i] = inMenu ? 0 : ((held[i] & ~ignored[i]) | tested) & FORMATIONS;
         gbaKeys(i, pressed);
         buttonPresses[i] += __builtin_popcount(pressed & ~last[i]);
         last[i] = pressed;

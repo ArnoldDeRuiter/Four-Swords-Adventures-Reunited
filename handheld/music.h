@@ -1,5 +1,6 @@
 // The TV's sound on its way to a 3DS that wants it: 32000 samples a second for each side, a quarter as large (IMA ADPCM), in blocks of 8 ms.
-// Each packet has the newest four blocks, two of them new, so each block is sent twice. Nothing here needs a console
+// Each packet has the newest four blocks, two of them new, so each block is sent twice. After them comes the one before those, a third time,
+// as there's room for one more. 1.1.0 doesn't look at that. Nothing here needs a console
 #pragma once
 #include <algorithm>
 #include <atomic>
@@ -40,27 +41,30 @@ public:
         for (int i = 0; i < count && in - out < SIZE; i++, in++) samples[in % SIZE][0] = rightAndLeft[i * 2 + 1], samples[in % SIZE][1] = rightAndLeft[i * 2];
     }
     void forget() { out = in.load(); } // From the thread that sends, as the next
+    static const int SIZE_OF_ALL = MUSIC_START + (MUSIC_BLOCKS + 1) * MUSIC_BLOCK;
     int packet(uint8_t *to) { // Its size, or 0 if it isn't time for one
         if (in - out < MUSIC_SAMPLES * 2) return 0;
         if (in - out > SIZE / 2) out = in - MUSIC_SAMPLES * 2; // It couldn't send for long
         for (int i = 0; i < 2; i++) {
-            pack(blocks[number % MUSIC_BLOCKS]);
+            pack(blocks[number % KEPT]);
             number++;
         }
         const uint32_t first = number - MUSIC_BLOCKS;
         const uint8_t head[MUSIC_START] = { MUSIC_PART, 0, 0, 0, uint8_t(first >> 24), uint8_t(first >> 16), uint8_t(first >> 8), uint8_t(first) };
         memcpy(to, head, MUSIC_START);
-        for (int i = 0; i < MUSIC_BLOCKS; i++) memcpy(to + MUSIC_START + i * MUSIC_BLOCK, blocks[(first + i) % MUSIC_BLOCKS], MUSIC_BLOCK);
-        return MUSIC_START + MUSIC_BLOCKS * MUSIC_BLOCK;
+        for (int i = 0; i < MUSIC_BLOCKS; i++) memcpy(to + MUSIC_START + i * MUSIC_BLOCK, blocks[(first + i) % KEPT], MUSIC_BLOCK);
+        memcpy(to + MUSIC_START + MUSIC_BLOCKS * MUSIC_BLOCK, blocks[(first - 1) % KEPT], MUSIC_BLOCK);
+        return SIZE_OF_ALL;
     }
 
 private:
     static const uint32_t SIZE = 4096;
     int16_t samples[SIZE][2];
     std::atomic<uint32_t> in{ 0 }, out{ 0 };
-    uint32_t number = MUSIC_BLOCKS;
+    static const int KEPT = 8;
+    uint32_t number = KEPT;
     Adpcm sides[2];
-    uint8_t blocks[MUSIC_BLOCKS][MUSIC_BLOCK] = {};
+    uint8_t blocks[KEPT][MUSIC_BLOCK] = {};
 
     void pack(uint8_t *to) {
         const uint32_t from = out;
@@ -79,13 +83,19 @@ private:
 // Puts them into two rings that are played round and round. `playing` is how many samples were played since that began
 class MusicReceiver {
 public:
-    static const int RING = 8192, AHEAD = 2880; // 90 ms, as some packets take that long
+    static const int RING = 8192, AHEAD = 2880, MOST_AHEAD = 3840; // 90 ms, as some packets take that long, and up to 120 after it ran dry
     int16_t *rings[2] = {};
     uint32_t begun = 0, holes = 0; // How often it began or ran dry, and blocks that never came
 
     void restart() {
         for (int16_t *r : rings) memset(r, 0, RING * 2);
         any = false;
+    }
+    bool quiet() { // Once it ran dry: silence until the next packet, or old sound would come round again. False if it's so already
+        if (!any) return false;
+        restart();
+        ahead = std::min(ahead + 480, int(MOST_AHEAD)), calm = 0;
+        return true;
     }
     void read(const uint8_t *data, int size, uint32_t playing) {
         if (size < MUSIC_START + MUSIC_BLOCKS * MUSIC_BLOCK) return;
@@ -95,11 +105,13 @@ public:
             any = true;
             begun++;
             next = first + 2;
-            end = playing + AHEAD - 2 * MUSIC_SAMPLES;
-            lead = AHEAD;
+            end = playing + ahead - 2 * MUSIC_SAMPLES;
+            lead = ahead;
             softly = true;
         }
-        for (; int32_t(first - next) > 0; next++) holes++, end += MUSIC_SAMPLES, softly = true; // The end of the last one faded away there
+        const bool older = size >= MusicSender::SIZE_OF_ALL;
+        for (; int32_t(first - older - next) > 0; next++) holes++, end += MUSIC_SAMPLES, softly = true; // The end of the last one faded away there
+        if (older && next == first - 1) next++, block(data + MUSIC_START + MUSIC_BLOCKS * MUSIC_BLOCK, playing);
         for (int i = 0; i < MUSIC_BLOCKS; i++) {
             if (first + i != next) continue;
             next++;
@@ -112,13 +124,14 @@ private:
     static const int FADE = 64, QUIET = 640;
     bool any = false;
     uint32_t next = 0, end = 0;
-    int lead = AHEAD;
+    int lead = AHEAD, ahead = AHEAD, calm = 0; // Calm: blocks since it last ran dry
     bool softly = false; // The next one comes after silence
 
     void block(const uint8_t *from, uint32_t playing) {
         // Both consoles' clocks differ a little, so now and then a block gets a sample more or less
+        if (++calm % 3750 == 0) ahead = std::max(ahead - 160, int(AHEAD)); // Each 30 seconds
         lead += (int(end + MUSIC_SAMPLES - playing) - lead) / 16;
-        const int by = lead < AHEAD - 300 ? 1 : lead > AHEAD + 300 ? -1 : 0;
+        const int by = lead < ahead - 300 ? 1 : lead > ahead + 300 ? -1 : 0;
         if (int32_t(end - playing) > RING - 2 * QUIET) return; // No room
         for (int side = 0; side < 2; side++) {
             Adpcm a;

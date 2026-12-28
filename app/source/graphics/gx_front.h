@@ -253,9 +253,9 @@ struct GxFront {
 
         // The next draw mostly has the same layout, so there's one reader for each format that's only set up again when something
         // changed. It's good until the next one of that format is asked for
-        static Reader &of(const Gx &g, int format, int size, const float *view) {
+        static Reader &of(const Gx &g, int format, int size, const float *view, Reader *own = nullptr) { // Another thread needs eight of its own
             static Reader readers[8];
-            Reader &r = readers[format];
+            Reader &r = (own ? own : readers)[format];
             r.gx = &g;
             r.view = view;
             r.size = size;

@@ -63,6 +63,10 @@ each part has its own way to deal with that.
 - **The GBA's screen** (`screen.h`): only the squares of 8 by 8 dots that changed. The 3DS says which it has, and the others go again.
 - **The TV's picture** (`tv.h`): 320 by 240 dots in 30 pieces, packed like a JPEG (`packer.h`, `picture.h`). Only pieces that changed are
   sent. Packets are numbered, so a gap in the 3DS's answers shows early what got lost. A picture is shown once it's whole, so it never tears.
+- **Or what to draw** (`drawn.h`): the 3DS can draw the TV's picture itself. Then it gets the game's textures and shapes once, and for each
+  picture only what changed (`drawn-maker.h` on the Wii U, `draw-tv.h` on the 3DS). In a new room it first gets small versions of the large
+  textures, so it can go on. What its chip can't do comes as a finished picture. The game goes on while a drawing is made, so a texture
+  that it changed meanwhile is kept for the next one.
 - **Sound** (`sound.h`, `music.h`): the GBA's, and the TV's if the 3DS wants it. Everything is sent twice in different packets.
 
 A thread on the Wii U's first or third core does the talking, four times in each frame. The TV's picture is packed on both. The quality

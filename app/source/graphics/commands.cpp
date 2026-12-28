@@ -6,6 +6,7 @@
 #include <coreinit/thread.h>
 #include <coreinit/time.h>
 #include "crash.h"
+#include "drawn-packer.h"
 #include "folder.h"
 #include "game-names.h"
 #include "gba.h"
@@ -217,6 +218,7 @@ void runCommands() {
             at = pictureCommands;
             continue;
         }
+        if (!pictureLost) offerDrawing(pictureStart, pictureCommands, at - pictureCommands);
         pictureLost = false;
         if (int number = pictureToSave()) {
             note("Saving frame %u: %u bytes of commands", (unsigned)graphicsFrames, (unsigned)(at - pictureCommands));

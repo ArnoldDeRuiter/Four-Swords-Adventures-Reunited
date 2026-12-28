@@ -113,10 +113,12 @@ AccessControlInfo:
    - fs:USER
    - gsp::Gpu
    - hid:USER
+   - ir:rst
    - ndm:u
    - nwm::UDS
    - ptm:sysm
    - ptm:u
+   - y2r:u
 
 SystemControlInfo:
   SaveDataSize: 0K

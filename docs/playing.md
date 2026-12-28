@@ -34,10 +34,17 @@ player 1, port 2 is player 2, and so on. You can plug them in and out while play
 | Move | D-pad or left stick | D-pad | Stick or D-pad | Stick or D-pad |
 | A | A | 2 | A | A |
 | B | B | 1 | B | B |
-| L | L | A | Z | L |
+| L | L or Y | A | Z | L or Y |
 | R | R | B | C | R |
 | Start | + | + | + | Start |
-| Select | − | − | − | Z |
+| Select | − or X | − | − | Z or X |
+
+**The right stick chooses a formation**, as the C-Stick did on a GameCube: up for a box, down for a line behind each other, left for a
+cross and right for a line side by side. It works on the GamePad, the Pro and Classic Controller, a GameCube controller's C-Stick and the
+C-Stick of a New 3DS or New 2DS. On the others, hold L and press a direction.
+
+**On any 3DS, X and Y aren't Select and L.** They change what the 3DS shows (see [Playing with a Nintendo 3DS](#playing-with-a-nintendo-3ds)), so
+use its own Select and L buttons.
 
 ## Options
 
@@ -73,12 +80,13 @@ works like the D-pad, and Start and Select together open the options.
 | On the 3DS | What it does |
 | --- | --- |
 | X | Turns the TV's picture off and on. While it's off, the GBA is large on the upper screen |
-| Y | Shows how it runs, and two settings that you change by touching them |
+| Y | Shows how it runs, and three settings that you change by touching them |
 | Touching the GBA's picture | Fills the screen's width, or shows it at its real size |
 | TV Sound | The game's music and sounds on the 3DS. It's off at first, as it takes a little speed. Your GBA's own sounds always play |
-| FPS Limit | 30 or 60 of the TV's pictures a second. 60 is for the New 3DS and New 2DS, and looks a little less sharp |
+| FPS Limit | 30 or 60 of the TV's pictures a second. A New 3DS or New 2DS begins with 60, others with 30. With **Picture** on Automatic, 60 is worth a try on those too. Pictures from the Wii U look a little less sharp with 60 |
+| Picture | **Automatic**: the 3DS draws the TV's picture itself where it can, which is sharper and smoother. Menus, videos and a few effects come from the Wii U. **From the Wii U**: all of it does |
 
-The picture can get less sharp for a moment when a lot of objects are moving or the connection is weak. The app
+The picture can get less sharp for a moment when a lot of objects are moving, when you enter a new room or when the connection is weak. The app
 remembers your settings.
 
 It has been tested with one Nintendo 3DS XL. Other models should work, and I'd like to hear how it goes. I also want to hear if you used multiple 3DS consoles, including other models.

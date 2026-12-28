@@ -1,0 +1,40 @@
+; Every part of every output has to be written, or a real 3DS's chip waits for it forever. An emulator doesn't mind.
+; For the game's drawing. The screen lies on its side in memory, so the corners are turned
+.fvec place[3], one[4], two[4], tint
+.constf plain(0.0, 1.0, -1.0, 0.0)
+.out where position
+.out first texcoord0
+.out second texcoord1
+.out third texcoord2
+.out shade color
+.alias at v0
+.alias on v1
+.alias more v2
+.alias light v3
+.proc main
+    mov r0.xyz, at.xyz
+    mov r0.w, plain.y
+    dp4 r1.x, place[0], r0
+    dp4 r1.y, place[1], r0
+    dp4 r1.z, place[2], r0
+    mov where.x, r1.y
+    mov where.y, -r1.x
+    mov where.z, r1.z
+    mov where.w, plain.y
+    mov r2, plain.xxxx
+    dp4 r2.x, one[0], on
+    dp4 r2.y, one[1], on
+    dp4 r3.x, one[2], r0
+    dp4 r3.y, one[3], r0
+    add r2.xy, r2.xy, r3.xy
+    mov first, r2
+    dp4 r2.x, two[0], on
+    dp4 r2.y, two[1], on
+    dp4 r3.x, two[2], r0
+    dp4 r3.y, two[3], r0
+    add r2.xy, r2.xy, r3.xy
+    mov second, r2
+    mov third, more
+    mul shade, tint, light
+    end
+.end

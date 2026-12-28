@@ -1,6 +1,8 @@
 #include "ports.h"
 #include "game-names.h"
+#include "gamecube.h"
 #include "gba.h"
+#include "players.h"
 #include "system.h"
 #include "test-script.h"
 #include <algorithm>
@@ -50,7 +52,7 @@ bool gbasBusy() {
 static const int CONTROLLER = 12;
 static const uint8_t NO_CONTROLLER = 0xFF;
 enum { PAD_R = 0x20, PAD_L = 0x40 };
-static void readControllers(uint8_t *status) {
+static void readGamePad(uint8_t *status) {
     memset(status, 0, CONTROLLER * 4);
     for (int i = 1; i < 4; i++) status[i * CONTROLLER + 10] = NO_CONTROLLER;
     if (gbaPorts & 1) {
@@ -88,8 +90,23 @@ uint32_t game_PADRecalibrate(uint32_t) { return 1; }
 uint32_t game___PADDisableRecalibration(uint32_t) { return 0; }
 void game_PADSetAnalogMode() {}
 uint32_t game_PADRead(uint8_t *status) {
-    onOurStack(readControllers, status);
+    onOurStack(readGamePad, status);
     return 0x80000000; // The first can rumble
+}
+
+uint32_t game_fn_8030A308(const uint8_t *pads, int port) {
+    // Whether this player has a GBA. The game asks that before it lets the C-Stick choose a formation, as whoever has a GBA has none.
+    // There it hears that they have a GameCube controller instead, with the C-Stick pushed, and all its other rules for that go on
+    if (port < 0 || port > 3) return 0;
+    const uint32_t GBA = 0x40000;
+    const bool has = *(const uint32_t *)(pads + 0xC4 + port * 4) == GBA && !pads[0xD4 + port] && pads[0xD8 + port] == 1;
+    if (!has || !formationsWanted[port] || __builtin_return_address(0) != gameAddress(at::afterAskingForFormation)) return has;
+    uint8_t *controller = game<uint8_t *>(at::controllerOf, port);
+    if (!controller) return has;
+    const uint32_t to = formationsWanted[port];
+    *(float *)(controller + 0x60) = 1; // How far the C-Stick is pushed, and where: a whole turn is 65536, and down is 0
+    *(int16_t *)(controller + 0x64) = to & FORMATION_UP ? -0x8000 : to & FORMATION_LEFT ? -0x4000 : to & FORMATION_RIGHT ? 0x4000 : 0;
+    return 0;
 }
 
 uint32_t game_SIProbe(uint32_t port) {

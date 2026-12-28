@@ -109,14 +109,14 @@ static const int CLOSE_TOP = 206; // From here on a touch closes the app
 static void copyLines(u16 *to, const u16 *from, int top, int height) {
     for (int x = 0; x < 320; x++) memcpy(to + x * 240 + 240 - top - height, from + x * 240 + 240 - top - height, height * 2);
 }
-static void begin(u16 *screen, const char *title, int chosen = -1, int another = -1) { // Those two: the tops of lines that can be touched
+static void begin(u16 *screen, const char *title, int chosen = -1, int another = -1, int third = -1) { // Those three: the tops of lines that can be touched
     const Board b = { clean, 320 };
     for (int i = 0; i < 320 * 240; i++) clean[i] = 0x0884; // As the night on the title's picture
     b.sheet(4, 10, 312, 190, 0xBEA064, 0x54361A, 5);
     const int w = widthOf(LARGE, title) + 44;
     b.sign((320 - w) / 2, 2, w, 28, 3);
     b.outlined(LARGE, title, 160 - widthOf(LARGE, title) / 2, 16 - LARGE.height / 2, YELLOW);
-    for (int top : { chosen, another })
+    for (int top : { chosen, another, third })
         if (top >= 0) b.sign(10, top, 300, 22, 2);
     static const char CLOSE[] = "Touch Here to Close";
     b.sign(70, CLOSE_TOP, 180, 28, 3);

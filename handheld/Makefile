@@ -9,10 +9,11 @@ MAKEROM  ?= makerom
 
 all: $(APP).3dsx $(APP).cia
 
-$(APP).elf: main.cpp show-tv.h link.h screen.h sound.h music.h tv.h packer.h picture.h paper.h letters.bin title.bin icon.png
+$(APP).elf: main.cpp show-tv.h draw-tv.h brighter.h drawn.h drawn-texture.h squeeze.h corners.v.pica ../app/source/graphics/gx_front.h ../app/source/graphics/gx.h link.h screen.h sound.h music.h tv.h packer.h picture.h paper.h letters.bin title.bin icon.png
 	@mkdir -p build
-	printf '.section .rodata\n.global letterFile, titleFile\n.balign 4\nletterFile: .incbin "letters.bin"\n.balign 4\ntitleFile: .incbin "title.bin"\n' > build/art.s
-	$(COMPILER) $(FLAGS) -I$(DEVKITPRO)/libctru/include $< build/art.s -o $@ -specs=3dsx.specs -L$(DEVKITPRO)/libctru/lib -lctru -lm
+	$(TOOLS)/picasso -o build/corners.shbin corners.v.pica
+	printf '.section .rodata\n.global letterFile, titleFile, cornerShader, cornerShaderEnd\n.balign 4\nletterFile: .incbin "letters.bin"\n.balign 4\ntitleFile: .incbin "title.bin"\n.balign 4\ncornerShader: .incbin "build/corners.shbin"\ncornerShaderEnd:\n' > build/art.s
+	$(COMPILER) $(FLAGS) -I$(DEVKITPRO)/libctru/include $< build/art.s -o $@ -specs=3dsx.specs -L$(DEVKITPRO)/libctru/lib -lcitro3d -lctru -lm
 	$(TOOLS)/smdhtool --create "Four Swords Adventures: Companion" "Your GBA and the TV picture, from the game on the Wii U" "PiersonMD" \
 		icon.png $(APP).smdh
 $(APP).3dsx: $(APP).elf

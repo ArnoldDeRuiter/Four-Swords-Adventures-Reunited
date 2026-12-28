@@ -121,7 +121,7 @@ static void showProblem(const char *problem) {
     WHBLogConsoleSetColor(0x20304000);
     note("%s", problem);
     WHBLogPrint("");
-    WHBLogPrint("The app's folder on the SD card is wiiu/apps/four-swords-reunited.");
+    WHBLogPrint("The app's folder on the SD card is wiiu/apps/" APP_NAME ".");
     WHBLogPrint("It has to contain your ISO of the game and gba_bios.bin.");
     WHBLogPrint("Press the HOME button to close this.");
     while (WHBProcIsRunning()) {

@@ -9,6 +9,7 @@
 #include <coreinit/thread.h>
 #include <coreinit/time.h>
 #include "folder.h"
+#include "region.h"
 #include "system.h"
 #include "card.h"
 typedef uint32_t u32;
@@ -100,7 +101,7 @@ void startCard() {
         if (!f) continue;
         size_t size = fread(&save, 1, sizeof(save), f);
         fclose(f);
-        have = size >= 64 + BLOCK && save.entry.blocks && size == 64 + save.entry.blocks * BLOCK && !memcmp(save.entry.game, "G4SE", 4);
+        have = size >= 64 + BLOCK && save.entry.blocks && size == 64 + save.entry.blocks * BLOCK && !memcmp(save.entry.game, GAME_ID, 4);
         note(have ? "Found a saved game" : "The save file isn't one of this game's");
         if (have) break;
         if (from == path) rename(path, APP_FOLDER "fsa-save.bad"); // Don't write over whatever it is

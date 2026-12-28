@@ -1,3 +1,8 @@
 // The app's folder on the SD card. Everything it reads or writes is in there
 #pragma once
-#define APP_FOLDER "fs:/vol/external01/wiiu/apps/four-swords-reunited/"
+#ifdef GAME_PAL
+#define APP_NAME "four-swords-reunited-pal" // Beside the US one, as each has its own disc and save
+#else
+#define APP_NAME "four-swords-reunited"
+#endif
+#define APP_FOLDER "fs:/vol/external01/wiiu/apps/" APP_NAME "/"

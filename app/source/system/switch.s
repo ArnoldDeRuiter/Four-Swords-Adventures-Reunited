@@ -90,13 +90,30 @@ hostCall:
     blr
 
 # oldMovie: the game's own decoder of movie pictures, whose first instruction now leads to ours
+.ifdef GAME_PAL
+.set OLD_MOVIE, 0x421FC4
+.else
+.set OLD_MOVIE, 0x42A958
+.endif
 .global oldMovie
 oldMovie:
     stwu 1,-32(1)
-    lis 12,game_code+0x42A958@ha
-    addi 12,12,game_code+0x42A958@l
+    lis 12,game_code+OLD_MOVIE@ha
+    addi 12,12,game_code+OLD_MOVIE@l
     mtctr 12
     bctr
+
+.ifdef GAME_PAL
+# oldTitle: a step of the game's title screen, whose first instruction also leads to ours
+.set OLD_TITLE, 0x394D88
+.global oldTitle
+oldTitle:
+    stwu 1,-240(1)
+    lis 12,game_code+OLD_TITLE@ha
+    addi 12,12,game_code+OLD_TITLE@l
+    mtctr 12
+    bctr
+.endif
 
 # startGame(function, stack): leaves our stack for the game's for good
 startGame:

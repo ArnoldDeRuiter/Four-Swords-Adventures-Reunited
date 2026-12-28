@@ -13,6 +13,13 @@ apart, moved, and linked into a Wii U app.
 
 In the app's code, a function called `game_OSGetTime` replaces the game's `OSGetTime`. `game(at::OSInit)` calls one of the game's.
 
+### The PAL release
+
+`make REGION=pal` in `app/` makes the app for the European release (`G4SP01`), which has other addresses. Where both are needed, as in
+`game-names.h`, the US one comes first. It's an app of its own, with a folder of its own on the SD card. `system/pal.cpp` has what only
+that release asks for: it always gets 60 Hz, without being asked, and the language of the Wii U.
+The setup page has both apps, and picks one from the disc.
+
 ## What stands in for a GameCube
 
 All of this is in `app/source`.

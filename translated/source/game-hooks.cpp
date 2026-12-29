@@ -38,6 +38,8 @@ extern "C" void hle_PADControlMotor(CPU *c) {
     gameShakes = on;
 }
 
+void runTests(); // tests.cpp
+
 static void lookForHits(uint32_t) {
     struct Seen {
         uint32_t link;
@@ -45,6 +47,7 @@ static void lookForHits(uint32_t) {
     };
     static Seen before[4];
     gameFrames++;
+    runTests();
     const uint32_t list = mem_r32(PLAYERS);
     const bool allowed = mem_r8(SETTINGS + RUMBLE_SETTING);
     for (int i = 0; i < 4; i++) {

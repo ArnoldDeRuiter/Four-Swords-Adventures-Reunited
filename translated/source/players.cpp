@@ -290,16 +290,12 @@ static void updatePlayers() {
         PadState pad; // Only for someone who has no GBA
         if (!gbaPlugged(i) && !inMenu) {
             pad = pads[i];
-            if (!i) {
-                pad.connected = true;
-                input_script_apply(pad);
-                static const uint16_t map[10] = { PAD_A, PAD_B, PAD_X, PAD_START, PAD_RIGHT, PAD_LEFT, PAD_UP, PAD_DOWN, PAD_R, PAD_L };
-                for (int k = 0; k < 10; k++) pad.buttons |= keyboard >> k & 1 ? map[k] : 0;
-                if (keyboard & 0xF0) {
-                    pad.stick_x = 128 + (keyboard & KEY_RIGHT ? 100 : keyboard & KEY_LEFT ? -100 : 0);
-                    pad.stick_y = 128 + (keyboard & KEY_UP ? 100 : keyboard & KEY_DOWN ? -100 : 0);
-                }
-            }
+            if (!i) pad.connected = true, input_script_apply(pad);
+            const uint32_t keys = (i ? 0 : keyboard) | scripted[i];
+            static const uint16_t map[10] = { PAD_A, PAD_B, PAD_X, PAD_START, PAD_RIGHT, PAD_LEFT, PAD_UP, PAD_DOWN, PAD_R, PAD_L };
+            for (int k = 0; k < 10; k++) pad.buttons |= keys >> k & 1 ? map[k] : 0;
+            if (keys & (KEY_LEFT | KEY_RIGHT)) pad.stick_x = keys & KEY_RIGHT ? 228 : 28;
+            if (keys & (KEY_UP | KEY_DOWN)) pad.stick_y = keys & KEY_UP ? 228 : 28;
         }
         else pad.connected = !gbaPlugged(i) && pads[i].connected;
         pad_set_state(i, pad);

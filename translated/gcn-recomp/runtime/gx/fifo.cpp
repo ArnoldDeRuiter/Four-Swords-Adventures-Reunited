@@ -534,9 +534,29 @@ static void cp_follow_pi() {
 // display list built on the fly -- writes thousands of lines a frame that way.
 static bool g_cp_settled;
 
+// How many more lines out of the gather pipe can only be the middle of g_pending's command.
+// The GP can do nothing with those, so they stay in the FIFO until this runs out or
+// somebody looks at the CP or PI (cp_catch_up). A game that writes a draw of thousands of
+// vertices through the pipe spent a quarter of its thread following it line by line.
+static uint32_t g_cp_quiet;
+static bool g_cp_behind;  // whether lines have been left that way
+static constexpr uint32_t kQuietLines = 128;
+
+static void cp_set_quiet(uint32_t wptr, uint32_t end) {
+    g_cp_quiet = 0;
+    g_cp_behind = false;
+    if (!g_cp_settled || !(g_cp_cr & CP_CR_LINK) || (g_cp_cr & CP_CR_BPEN) || g_pending_need <= g_pending.size()) return;
+    if (g_cp_hiwm && (g_cp_hiwm & 0x03FFFFE0) < 2 * 32 * kQuietLines) return;
+    const uint32_t missing = (g_pending_need - (uint32_t)g_pending.size()) / 32, room = (end - wptr) / 32;
+    const uint32_t most = std::min({missing, room, kQuietLines});
+    g_cp_quiet = most > 1 ? most - 1 : 0;
+}
+
 // True when it got as far as checking the watermarks.
 static bool cp_drain() {
     g_cp_settled = false;
+    g_cp_quiet = 0;
+    g_cp_behind = false;
     if (!(g_cp_cr & CP_CR_READ)) return false;
     uint32_t base = g_cp_base & 0x03FFFFE0, end = cp_end_excl();
     uint32_t wptr = g_cp_wptr & 0x03FFFFE0;
@@ -569,7 +589,18 @@ static bool cp_drain() {
     g_cp_rwdist = wptr >= r ? wptr - r : (end - r) + (wptr - base);
     cp_watermarks();
     g_cp_settled = r == wptr;
+    cp_set_quiet(wptr, end);
     return true;
+}
+
+void cp_catch_up() {
+    const bool behind = g_cp_behind;
+    g_cp_quiet = 0;
+    g_cp_behind = false;
+    if (!behind) return;
+    cp_follow_pi();
+    cp_drain();
+    g_cp_quiet = 0;
 }
 
 // Once per 32 bytes the game writes to the GPU -- tens of thousands of times a frame in a
@@ -580,7 +611,8 @@ static void gp_flush32() {
     uint32_t& wptr = pi_fifo_wptr();
     uint32_t addr = wptr & 0x03FFFFFF;
     const uint32_t fit = (addr & 0x01FFFFFF) + 32 <= RAM_SIZE ? 32u : dma_fit("write-gather", addr, 32);
-    memcpy(phys_ptr(addr), g_gp_buf, fit);
+    if (LIKELY(fit == 32)) memcpy(phys_ptr(addr), g_gp_buf, 32);
+    else memcpy(phys_ptr(addr), g_gp_buf, fit);
     addr += 32;
     if (addr > pi_fifo_end()) {  // the end is the last line; see cp_end_excl
         addr = pi_fifo_base();
@@ -589,7 +621,10 @@ static void gp_flush32() {
     } else {
         wptr = (wptr & 0x04000000) | addr;
     }
-    if (!g_cp_settled || (g_cp_cr & CP_CR_LINK)) {  // else nothing to do: see g_cp_settled
+    if (g_cp_quiet) {
+        g_cp_quiet--;
+        g_cp_behind = true;
+    } else if (!g_cp_settled || (g_cp_cr & CP_CR_LINK)) {  // else nothing to do: see g_cp_settled
         cp_follow_pi();
         if (!cp_drain()) cp_watermarks();  // cp_drain returns early while the GP is stopped, and the writer is not
     }
@@ -689,6 +724,7 @@ static void set_lo(uint32_t& r, uint16_t v) { r = (r & 0xFFFF0000u) | v; }
 static void set_hi(uint32_t& r, uint16_t v) { r = (r & 0xFFFFu) | ((uint32_t)v << 16); }
 
 uint16_t cp_read16(uint32_t off) {
+    cp_catch_up();
     switch (off & 0xFF) {
     case 0x00: {
         // The idle bits as the hardware reports them (after Dolphin's SetCpStatusRegister):
@@ -720,6 +756,7 @@ uint16_t cp_read16(uint32_t off) {
 }
 
 void cp_write16(uint32_t off, uint16_t v) {
+    cp_catch_up();
     g_cp_settled = false;
     switch (off & 0xFF) {
     case 0x00: g_cp_sr = v; break;

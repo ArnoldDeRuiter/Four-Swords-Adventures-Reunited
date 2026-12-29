@@ -1030,6 +1030,12 @@ through the enable bits the SDK toggles. Without it the writer lapped the 64 KB 
 lines the GP had not reached were overwritten before it got there, and what it then
 parsed was a later frame's vertices.
 
+The GP follows the gather pipe line by line, except in the middle of a command. While a
+draw's vertices are still arriving it could do nothing with them, so up to 128 lines wait in
+the FIFO (`cp_set_quiet`), and a look at the CP's or PI's registers catches up first
+(`cp_catch_up`). A draw of twelve thousand vertices written one float at a time is
+hundreds of kilobytes, and following each 32 bytes of it cost more than making them.
+
 A FIFO's end register names its last line, not the address past it: the SDK sets it to
 `base + size - 4`, and the hardware wraps after the line at the end is written (the CPU's
 write pointer) or read (the GP's), as Dolphin has it. Wrapping a line early lost the last

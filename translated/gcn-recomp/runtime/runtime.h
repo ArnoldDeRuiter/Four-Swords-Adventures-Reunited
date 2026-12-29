@@ -172,7 +172,7 @@ void si_init(); uint32_t si_read32(uint32_t off); void si_write32(uint32_t off, 
 void exi_init(); uint32_t exi_read32(uint32_t off); void exi_write32(uint32_t off, uint32_t v);
 void ai_init(); uint32_t ai_read32(uint32_t off); void ai_write32(uint32_t off, uint32_t v);
 void dsp_init(); uint16_t dsp_read16(uint32_t off); void dsp_write16(uint32_t off, uint16_t v);
-void cp_init(); uint16_t cp_read16(uint32_t off); void cp_write16(uint32_t off, uint16_t v);
+void cp_init(); void cp_catch_up(); uint16_t cp_read16(uint32_t off); void cp_write16(uint32_t off, uint16_t v);
 uint16_t pe_read16(uint32_t off); void pe_write16(uint32_t off, uint16_t v);
 void gp_write8(uint8_t v); void gp_write16(uint16_t v); void gp_write32(uint32_t v);
 uint32_t efb_peek(uint32_t addr); void efb_poke(uint32_t addr, uint32_t v);

@@ -10,3 +10,4 @@ __pycache__/
 /companion/android/app/build/
 /companion/android/app/.cxx/
 /companion/android/local.properties
+/translated/build*/

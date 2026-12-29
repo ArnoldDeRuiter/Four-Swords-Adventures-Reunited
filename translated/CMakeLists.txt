@@ -1,0 +1,18 @@
+# The game's own code, translated to C for processors that aren't a PowerPC. First for the PC. See docs/switch-android-plan.md
+#
+#   cmake -S . -B build -DCMAKE_BUILD_TYPE=Release && cmake --build build -j8
+#
+# It needs your own disc in ../private/disc, and fsa-decomp in ../private/fsa-decomp
+cmake_minimum_required(VERSION 3.20)
+project(four-swords C CXX)
+add_subdirectory(gcn-recomp)
+gcn_add_game(
+  NAME four-swords
+  TITLE "Four Swords Adventures"
+  LABEL "Four Swords Adventures: Reunited"
+  DISC_ID G4SE01
+  DOL_SHA1 d86b3d9f785566e34264035e140ef3daf3cc19f0
+  SYMBOLS ${CMAKE_SOURCE_DIR}/../private/fsa-decomp/config/G4SE01/symbols.txt
+  TABLES ${CMAKE_SOURCE_DIR}/tables
+  IMAGE_DIR ${CMAKE_SOURCE_DIR}/../private/disc
+  FPS 60)

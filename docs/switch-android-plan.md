@@ -70,7 +70,7 @@ Each one ends with something that can be checked. The first two don't depend on 
 3. ✅ A host for the PC, which shows a test picture or runs the real GBA emulator with a BIOS: `companion/desk`.
 4. ✅ An Android app: picture, sound, touch buttons, game controllers. Only tried in Android's emulator so far.
 5. Try it on real phones: delay, Wi-Fi dropouts, four at once. *Done when a button shows within 50 ms on an ordinary 5 GHz network.*
-6. Rumble, and the TV's picture and sound on the phone (`tv.h`, `music.h`), as the 3DS has them.
+6. ✅ Rumble, and the TV's picture and sound on the phone (`companion/tv-host.h`, `tv-player.h`), as the 3DS has them but up to 640 by 480.
 7. The same app for a second Switch: `player.h` with libnx for screen, sound and buttons.
 
 **B. The game on ARM64**
@@ -79,8 +79,11 @@ Each one ends with something that can be checked. The first two don't depend on 
 2. ✅ Start it on the PC. Title, menus, making a save, the story and walking around work, with gcn-recomp's own graphics, sound and memory card.
 3. ✅ Connect the four GBAs, at the serial port: `translated/source/gbas.cpp`. The game sends its program to them and it runs. Each GBA has a thread
    of its own, with the same answers bit for bit as without. On the PC four GBAs hold the game's thread up for 0.85 ms a frame instead of 1.73.
-4. Connect `companion/host.h`. It is in, but the inside of a cave has yet to be seen on a phone.
-5. Compare with the Wii U: pictures, sound, saves (`fsa-save.gci` has to work on both).
+4. ✅ Connect `companion/host.h`. In Android's emulator the app plays the real game, with the inside of a cave on its screen.
+5. ✅ What *Reunited* adds: GBA screens beside the game, four controllers, formations, rumble, an options menu, sharp pixels, GBA tunes on the TV,
+   and movies and maps drawn by native code. Native maps send the graphics chip the same bytes as the game's own.
+6. Compare with the Wii U: pictures, sound, saves. `saves/fsa-save.gci` has the same form, but has yet to be tried there.
+7. The PAL release. This needs a PAL disc, and the places of its functions: fsa-decomp only has those of the US release.
 
 **C. The Switch**
 

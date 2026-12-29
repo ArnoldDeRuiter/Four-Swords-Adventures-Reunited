@@ -68,8 +68,8 @@ This method has only been tested on my own Wii U, and with Firefox and Brave so 
 | `app/` | The Wii U app: what stands in for the GameCube around the game |
 | `gba/` | The GBA emulator, as one library |
 | `handheld/` | The Companion app for the 3DS |
-| `companion/` | The second screens on Android, [for a Switch version](docs/switch-android-plan.md) that's only begun |
-| `translated/` | That Switch version: the game's code translated from PowerPC, for PC and Switch |
+| `companion/` | The second screens on Android, for the game on [PC and Switch](docs/switch-android-plan.md) |
+| `translated/` | The game for PC and Switch: its code translated from PowerPC |
 | `setup/` | Prepares the game's code for the app, and makes the setup page that players use |
 | `docs/` | Guides |
 | `private/` | Your own disc, its code, saves and test results. **Never share this folder** |

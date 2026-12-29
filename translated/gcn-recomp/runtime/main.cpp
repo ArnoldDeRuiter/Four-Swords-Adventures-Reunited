@@ -252,20 +252,31 @@ static bool pump_events() {
 #ifdef __WEBOS__
 #include <glob.h>
 #include <unistd.h>
-// The game's folder is four-swords on a USB stick, or in the TV's own memory. It's mounted a while after the TV starts.
-static void enter_game_folder() {
-    static const char* const kPlaces[] = {"/tmp/usb/*/*/four-swords/*.*iso", "/tmp/usb/*/four-swords/*.*iso",
-                                          "/media/internal/four-swords/*.*iso", "/media/developer/four-swords/*.*iso"};
-    for (const char* place : kPlaces) {
+// The disc is in a four-swords folder on a USB stick or in the TV's memory, or copied into the app's folder. webOS can hide a stick from an app.
+static std::string g_tv_disc;
+static void enter_game_folder(const char* program) {
+    std::string own = program;
+    own.resize(own.rfind('/') == std::string::npos ? 0 : own.rfind('/') + 1);
+    const std::string places[] = {"/tmp/usb/*/*/four-swords/*.*iso", "/tmp/usb/*/four-swords/*.*iso",
+                                  "/media/internal/four-swords/*.*iso", "/media/developer/four-swords/*.*iso", own + "four-swords/*.*iso"};
+    std::string folder;
+    for (const std::string& place : places) {
         glob_t found;
-        const bool any = glob(place, 0, nullptr, &found) == 0 && found.gl_pathc;
-        if (any) {
-            std::string folder = found.gl_pathv[0];
-            folder.resize(folder.rfind('/'));
-            if (chdir(folder.c_str()) == 0) { globfree(&found); return; }
+        if (glob(place.c_str(), 0, nullptr, &found) == 0 && found.gl_pathc) {
+            char full[4096];
+            if (realpath(found.gl_pathv[0], full)) g_tv_disc = full;
         }
         globfree(&found);
+        if (!g_tv_disc.empty()) break;
     }
+    if (!g_tv_disc.empty()) {
+        folder = g_tv_disc.substr(0, g_tv_disc.rfind('/'));
+        setenv("FOUR_SWORDS_BIOS", (folder + "/gba_bios.bin").c_str(), 0);
+    }
+    // Saves go beside the disc if the app may write there
+    const char* home = getenv("HOME");
+    for (const std::string& to : {folder, std::string(home ? home : ""), own, std::string("/tmp")})
+        if (!to.empty() && access(to.c_str(), W_OK) == 0 && chdir(to.c_str()) == 0) break;
 }
 #endif
 #if defined(__SWITCH__) || defined(__WEBOS__)
@@ -273,13 +284,17 @@ static void enter_game_folder() {
 void plat_network_start();  // platform.cpp
 static void console_begin(int& argc, char**& argv) {
 #ifdef __WEBOS__
-    enter_game_folder();
+    enter_game_folder(argc ? argv[0] : "");
     if (!freopen("log.txt", "w", stderr)) freopen("/tmp/four-swords.log", "w", stderr);
 #else
     freopen("log.txt", "w", stderr);
     plat_network_start();
 #endif
     setvbuf(stderr, nullptr, _IOLBF, 1024);
+#ifdef __WEBOS__
+    char here[4096];
+    fprintf(stderr, "Disc: %s\nSaves and options: %s\n", g_tv_disc.empty() ? "none found" : g_tv_disc.c_str(), getcwd(here, sizeof(here)) ? here : "?");
+#endif
     static std::vector<char*> args{argc ? argv[0] : strdup("")};
     if (FILE* f = fopen("options.txt", "r")) {
         char line[256];
@@ -310,6 +325,9 @@ int main(int argc, char** argv) {
     });
     // Default: the image the build was configured with, else the first image in ./rom
     std::string iso_default = GCN_DEFAULT_ISO;
+#ifdef __WEBOS__
+    iso_default = g_tv_disc;
+#endif
     if (!plat_readable(iso_default.c_str())) iso_default = plat_find_file("rom", ".iso");
     if (iso_default.empty()) iso_default = plat_find_file("rom", ".ciso");
 #if defined(__SWITCH__) || defined(__WEBOS__)
@@ -424,7 +442,14 @@ int main(int argc, char** argv) {
 #ifdef __WEBOS__
     SDL_SetHint("SDL_WEBOS_ACCESS_POLICY_KEYS_BACK", "true");  // the remote's Back is a button of the game
 #endif
+#ifdef __WEBOS__
+    // One at a time: where an app has no udev, SDL still finds controllers but not haptic devices.
+    if (SDL_Init(SDL_INIT_VIDEO | SDL_INIT_AUDIO) != 0) fatal("SDL_Init: %s", SDL_GetError());
+    fprintf(stderr, "Controllers: %s\n", SDL_InitSubSystem(SDL_INIT_GAMECONTROLLER) ? SDL_GetError() : "ready");
+    SDL_InitSubSystem(SDL_INIT_HAPTIC);
+#else
     if (SDL_Init(SDL_INIT_VIDEO | SDL_INIT_AUDIO | SDL_INIT_GAMECONTROLLER | SDL_INIT_HAPTIC) != 0) fatal("SDL_Init: %s", SDL_GetError());
+#endif
     input_map_load(controls);
 #ifdef GCN_GL_ES
     SDL_GL_SetAttribute(SDL_GL_CONTEXT_PROFILE_MASK, SDL_GL_CONTEXT_PROFILE_ES);

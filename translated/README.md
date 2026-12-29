@@ -67,8 +67,11 @@ devices, to see whether the console is fast enough. `FOUR_SWORDS_THREADS=0` runs
 `./make-game.sh webos` makes an `.ipk` for webOS, with the webosbrew toolchain. Programs on these TVs are 32-bit and use OpenGL ES, so `webos.cmake`
 turns that on. For the same graphics on a PC, build with `-DGCN_GL_ES=ON`.
 
-The game looks for a folder called `four-swords` with the disc in it: on a USB stick, in `/media/internal` or in `/media/developer`. It works in that
-folder, as on a Switch: `gba_bios.bin`, `options.txt`, `log.txt` and `saves` are there. If it can't write there, the log is `/tmp/four-swords.log`.
+The package holds no disc or BIOS. The game looks for a folder called `four-swords` with the disc and `gba_bios.bin` in it: on a USB stick, in
+`/media/internal`, in `/media/developer`, and in the app's own folder. webOS can show an app an empty folder for a stick that was plugged in after
+the app was installed, and then the app's own folder works.
+
+`options.txt`, `log.txt` and `saves` are beside the disc if the app can write there, and otherwise in its home folder. The log's first lines say where.
 
 ## Testing
 

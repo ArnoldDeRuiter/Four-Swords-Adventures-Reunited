@@ -15,6 +15,8 @@
 #define GCN_BSWAP64(x) _byteswap_uint64((unsigned __int64)(x))
 
 /* MSVC has no branch-probability hint; the condition still has to evaluate. */
+#define GCN_FORCE_INLINE __forceinline
+#define GCN_NO_INLINE __declspec(noinline)
 #define GCN_LIKELY(x) (!!(x))
 #define GCN_UNLIKELY(x) (!!(x))
 
@@ -34,6 +36,8 @@ static __inline uint32_t GCN_CLZ32(uint32_t v) {
 #define GCN_BSWAP32(x) __builtin_bswap32((uint32_t)(x))
 #define GCN_BSWAP64(x) __builtin_bswap64((uint64_t)(x))
 
+#define GCN_FORCE_INLINE inline __attribute__((always_inline))
+#define GCN_NO_INLINE __attribute__((noinline, unused))
 #define GCN_LIKELY(x) __builtin_expect(!!(x), 1)
 #define GCN_UNLIKELY(x) __builtin_expect(!!(x), 0)
 

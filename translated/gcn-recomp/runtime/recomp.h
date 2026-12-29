@@ -117,11 +117,11 @@ extern uint8_t* g_mem;             /* 1GB host reservation; guest addr & 0x3FFFF
    HOST_W is for a store: the page's Changed bit is what differs. */
 uint32_t vm_translate(uint32_t ea, int write);
 #define GCN_VM_LO 0x02000000u
-static inline uint32_t guest_off(uint32_t a) {
+static GCN_FORCE_INLINE uint32_t guest_off(uint32_t a) {
     if (GCN_UNLIKELY(a - GCN_VM_LO < 0x80000000u - GCN_VM_LO)) return vm_translate(a, 0);
     return a & 0x3FFFFFFFu;
 }
-static inline uint32_t guest_off_w(uint32_t a) {
+static GCN_FORCE_INLINE uint32_t guest_off_w(uint32_t a) {
     if (GCN_UNLIKELY(a - GCN_VM_LO < 0x80000000u - GCN_VM_LO)) return vm_translate(a, 1);
     return a & 0x3FFFFFFFu;
 }
@@ -149,22 +149,25 @@ void mmio_write8(uint32_t a, uint8_t v);
 #define LIKELY(x) GCN_LIKELY(x)
 #define UNLIKELY(x) GCN_UNLIKELY(x)
 
-static inline uint32_t LD32(uint32_t a) {
+/* Every guest load and store is one of these. Left to itself GCC made most of them calls, a
+   third of a text-heavy scene's guest thread, so they are forced inline; only the hardware
+   registers' side of a store, which is long, stays a call. */
+static GCN_FORCE_INLINE uint32_t LD32(uint32_t a) {
     if (UNLIKELY(IS_MMIO(a))) return mmio_read32(a);
     uint32_t v; memcpy(&v, HOST(a), 4); return GCN_BSWAP32(v);
 }
-static inline uint32_t LD16(uint32_t a) {
+static GCN_FORCE_INLINE uint32_t LD16(uint32_t a) {
     if (UNLIKELY(IS_MMIO(a))) return mmio_read16(a);
     uint16_t v; memcpy(&v, HOST(a), 2); return GCN_BSWAP16(v);
 }
-static inline uint32_t LDS16(uint32_t a) { return (uint32_t)(int32_t)(int16_t)LD16(a); }
-static inline uint32_t LD8(uint32_t a) {
+static GCN_FORCE_INLINE uint32_t LDS16(uint32_t a) { return (uint32_t)(int32_t)(int16_t)LD16(a); }
+static GCN_FORCE_INLINE uint32_t LD8(uint32_t a) {
     if (UNLIKELY(IS_MMIO(a))) return mmio_read8(a);
     return *HOST(a);
 }
 static inline uint32_t LD32BR(uint32_t a) { return GCN_BSWAP32(LD32(a)); }
 static inline uint32_t LD16BR(uint32_t a) { return GCN_BSWAP16((uint16_t)LD16(a)); }
-static inline uint64_t LD64(uint32_t a) {
+static GCN_FORCE_INLINE uint64_t LD64(uint32_t a) {
     if (UNLIKELY(IS_MMIO(a))) return ((uint64_t)mmio_read32(a) << 32) | mmio_read32(a + 4);
     uint64_t v; memcpy(&v, HOST(a), 8); return GCN_BSWAP64(v);
 }
@@ -212,28 +215,32 @@ static inline int gp_store8(uint32_t a, uint32_t v) {
     return 0;
 }
 
-static inline void ST32(uint32_t a, uint32_t v) {
-    if (UNLIKELY(IS_MMIO(a))) { if (gp_store32(a, v)) return; mmio_write32(a, v); return; }
+static GCN_NO_INLINE void st32_mmio(uint32_t a, uint32_t v) { if (!gp_store32(a, v)) mmio_write32(a, v); }
+static GCN_NO_INLINE void st16_mmio(uint32_t a, uint32_t v) { if (!gp_store16(a, v)) mmio_write16(a, (uint16_t)v); }
+static GCN_NO_INLINE void st8_mmio(uint32_t a, uint32_t v) { if (!gp_store8(a, v)) mmio_write8(a, (uint8_t)v); }
+
+static GCN_FORCE_INLINE void ST32(uint32_t a, uint32_t v) {
+    if (UNLIKELY(IS_MMIO(a))) { st32_mmio(a, v); return; }
     v = GCN_BSWAP32(v); memcpy(HOST_W(a), &v, 4);
 }
-static inline void ST16(uint32_t a, uint32_t v) {
-    if (UNLIKELY(IS_MMIO(a))) { if (gp_store16(a, v)) return; mmio_write16(a, (uint16_t)v); return; }
+static GCN_FORCE_INLINE void ST16(uint32_t a, uint32_t v) {
+    if (UNLIKELY(IS_MMIO(a))) { st16_mmio(a, v); return; }
     uint16_t h = GCN_BSWAP16((uint16_t)v); memcpy(HOST_W(a), &h, 2);
 }
-static inline void ST8(uint32_t a, uint32_t v) {
-    if (UNLIKELY(IS_MMIO(a))) { if (gp_store8(a, v)) return; mmio_write8(a, (uint8_t)v); return; }
+static GCN_FORCE_INLINE void ST8(uint32_t a, uint32_t v) {
+    if (UNLIKELY(IS_MMIO(a))) { st8_mmio(a, v); return; }
     *HOST_W(a) = (uint8_t)v;
 }
 static inline void ST32BR(uint32_t a, uint32_t v) { ST32(a, GCN_BSWAP32(v)); }
 static inline void ST16BR(uint32_t a, uint32_t v) { ST16(a, GCN_BSWAP16((uint16_t)v)); }
-static inline void ST64(uint32_t a, uint64_t v) {
+static GCN_FORCE_INLINE void ST64(uint32_t a, uint64_t v) {
     if (UNLIKELY(IS_MMIO(a))) { mmio_write32(a, (uint32_t)(v >> 32)); mmio_write32(a + 4, (uint32_t)v); return; }
     v = GCN_BSWAP64(v); memcpy(HOST_W(a), &v, 8);
 }
-static inline double LDF32(uint32_t a) {
+static GCN_FORCE_INLINE double LDF32(uint32_t a) {
     uint32_t v = LD32(a); float f; memcpy(&f, &v, 4); return (double)f;
 }
-static inline void STF32(uint32_t a, double d) {
+static GCN_FORCE_INLINE void STF32(uint32_t a, double d) {
     float f = (float)d; uint32_t v; memcpy(&v, &f, 4); ST32(a, v);
 }
 

@@ -142,6 +142,116 @@ static void nonsense() {
     check(true, "300000 broken packets do no harm");
 }
 
+static void drawTv(std::vector<uint8_t> &to, int grid, int n) { // Soft colors that move, and a block with hard edges
+    const int w = 320 * grid, h = 240 * grid;
+    to.resize(w * h * 4);
+    for (int y = 0; y < h; y++)
+        for (int x = 0; x < w; x++) {
+            uint8_t *d = &to[(y * w + x) * 4];
+            const bool block = x / 16 == (n / 4) % (w / 16) && y / 16 % 3 == 0;
+            d[0] = block ? 240 : (x + n) * 255 / (w + 400), d[1] = block ? 230 : y * 255 / h, d[2] = block ? 40 : 128, d[3] = 0;
+        }
+}
+static float offFrom(TvOnDevice &tv, const std::vector<uint8_t> &sent, int grid) { // On average, for each color
+    static std::vector<uint32_t> got(TvOnDevice::WIDTH * TvOnDevice::HEIGHT);
+    int width = 0;
+    tv.picture(got.data(), TvOnDevice::WIDTH, 0, width);
+    if (width != 320 * grid) return 255;
+    uint64_t off = 0;
+    for (int y = 0; y < 240 * grid; y++)
+        for (int x = 0; x < width; x++)
+            for (int k = 0; k < 3; k++) off += abs(int(got[y * TvOnDevice::WIDTH + x] >> k * 8 & 255) - sent[(y * width + x) * 4 + k]);
+    return off / float(width * width * 3 / 4 * 3);
+}
+static void television(int loses) {
+    printf("The TV on two devices%s:\n", loses ? ", while packets get lost" : "");
+    auto console = std::make_unique<Console>();
+    console->begin();
+    TvForDevices &tv = console->host.tv;
+    CompanionPlayer p[2];
+    for (int i = 0; i < 2; i++) p[i].loseEvery = loses ? loses + i : 0, p[i].start(200 + i, "127.0.0.1", PORT);
+    rest(300);
+    check(!tv.wanted(), "nothing is made for nobody");
+    p[0].watch(true, false);
+    check(soon([&] { return tv.wanted() == 2; }), "one asks for it");
+    std::vector<uint8_t> sent;
+    int n = 0;
+    auto play = [&](int pictures, int grid) {
+        int16_t loud[1600][2], heard[1066][2];
+        for (int k = 0; k < pictures; k++) {
+            drawTv(sent, grid, n++);
+            tv.picture(sent.data(), grid);
+            for (int i = 0; i < 1600; i++) loud[i][0] = 8000, loud[i][1] = -4000;
+            tv.sound(loud[0], 1600);
+            for (CompanionPlayer &d : p) d.tv.hear(heard[0], 1066);
+            rest(33);
+        }
+        rest(150);
+        tv.picture(sent.data(), grid);
+        int16_t last[2] = { heard[1065][0], heard[1065][1] };
+        return last[0] > 7000 && last[0] < 9000 && last[1] < -3000 && last[1] > -5000;
+    };
+    play(20, 2);
+    p[1].watch(true, true);
+    rest(100);
+    check(!tv.wantsAll(), "all pictures only go out if everyone wants that");
+    const uint32_t before = p[0].tv.shown();
+    const bool heard = play(60, 2);
+    check(p[0].tv.shown() - before > (loses ? 25 : 45), "most pictures are shown");
+    printf("      %u of 60, packed in %u us each\n", p[0].tv.shown() - before, tv.packedMicros / tv.packedPictures);
+    check(heard || loses, "the sound arrives, with left and right as they were");
+    for (CompanionPlayer &d : p) check(soon([&] { tv.picture(sent.data(), 2); return offFrom(d.tv, sent, 2) < 5; }), "the last one looks as it was sent");
+    tv.sharpness = 1;
+    check(soon([&] { return tv.wanted() == 1; }), "the console may send a smaller one");
+    play(10, 1);
+    for (CompanionPlayer &d : p) check(soon([&] { tv.picture(sent.data(), 1); return offFrom(d.tv, sent, 1) < 6; }), "which arrives too");
+    p[0].watch(false, false);
+    p[1].watch(false, false);
+    check(soon([&] { return !tv.wanted(); }), "and it ends when nobody watches");
+    p[1].watch(true, true);
+    check(soon([&] { return tv.wantsAll(); }), "someone alone can have all pictures");
+    play(10, 1);
+    check(soon([&] { tv.picture(sent.data(), 1); return offFrom(p[1].tv, sent, 1) < 6; }), "and sees them again");
+    console->host.use(p[1].player(), true); // Either of them may have come first
+    check(soon([&] { return p[1].inUse() && !p[0].inUse(); }), "a device knows when its GBA is in use");
+}
+static void brokenTv() {
+    printf("Broken pictures:\n");
+    static TvOnDevice tv;
+    static TvForDevices from;
+    TvForDevices::Wishes wishes[lan::PLACES];
+    wishes[0].watches = wishes[0].hears = true;
+    std::vector<uint8_t> dots;
+    std::vector<std::vector<uint8_t>> good;
+    int16_t loud[1600][2] = {};
+    for (int n = 0; n < 40; n++) {
+        from.round(wishes, [&](int, const void *data, int size) { good.emplace_back((const uint8_t *)data, (const uint8_t *)data + size); });
+        drawTv(dots, 2, n * 9);
+        if (from.wanted() == 2) from.picture(dots.data(), 2);
+        from.sound(loud[0], 1600);
+        rest(10);
+    }
+    check(good.size() > 50, "there are packets to break");
+    bool fit = true;
+    for (auto &g : good) fit &= g.size() <= SCREEN_PACKET;
+    check(fit, "and each fits in one piece of the network");
+    srand(2);
+    for (int n = 0; n < 60000; n++) {
+        const std::vector<uint8_t> &g = good[n % good.size()]; // In their order, or hardly any picture would be whole
+        if (n % good.size() == 0) tv.restart();
+        const int length = n % 30 ? g.size() : 1 + rand() % g.size();
+        std::unique_ptr<uint8_t[]> data(new uint8_t[length]);
+        memcpy(data.get(), g.data(), length);
+        if (n % 20 == 0) for (int k = rand() % 4; k >= 0; k--) data[rand() % (n % 40 ? length : std::min(length, 90))] = rand();
+        if (data[0] == MUSIC_PART) tv.readSound(data.get(), length);
+        else tv.read(data.get(), length);
+        tv.draw([](const void *, int) {});
+        int16_t heard[64];
+        tv.hear(heard, 32);
+    }
+    check(tv.shown() > 100, "60000 of them do no harm");
+}
+
 int main(int count, char **words) {
     const int part = count > 1 ? atoi(words[1]) : 0; // All of them without a number
     PORT += part;
@@ -149,6 +259,9 @@ int main(int count, char **words) {
     if (!part || part == 2) playing(0);
     if (!part || part == 3) playing(9);
     if (!part || part == 4) places();
+    if (!part || part == 5) television(0);
+    if (!part || part == 6) television(11);
+    if (!part || part == 7) brokenTv();
     printf(failures ? "%d FAILED\n" : "All good\n", failures);
     return failures != 0;
 }

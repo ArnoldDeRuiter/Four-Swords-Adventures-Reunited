@@ -4,7 +4,7 @@
 #include <mutex>
 #include <string>
 #include <thread>
-#include "lan.h"
+#include "tv-player.h"
 
 class CompanionPlayer {
 public:
@@ -32,6 +32,9 @@ public:
     Status status() const { return status_; }
     int player() const { return player_; } // From 0, or -1
     bool shakes() const { return lan::microseconds() - shookAt < 150000; } // Said again every 33 ms while it goes on
+    bool inUse() const { return used; } // The GBA shows more than "Look at the TV screen!"
+    void watch(bool on, bool fast) { wants = on ? WATCHES | MUSIC | (fast ? FAST : 0) : 0; } // The TV's picture and sound too
+    TvOnDevice tv; // Its picture() and hear() are for the app
     void hold(uint32_t buttons) { held = buttons & (0xF00003FF | 0x0F000000); } // As a 3DS has them: see KEYS in link.h
 
     uint32_t picture(uint32_t *to, int row, uint32_t seen) { // Copies it if it isn't the one that was seen, and returns its number. Red is the lowest byte
@@ -54,7 +57,8 @@ private:
     std::atomic<bool> stopping{ true };
     std::atomic<Status> status_{ SEARCHING };
     std::atomic<int> player_{ -1 };
-    std::atomic<uint32_t> held{ 0 }, shookAt{ lan::microseconds() - 1000000 };
+    std::atomic<uint32_t> held{ 0 }, shookAt{ lan::microseconds() - 1000000 }, wants{ 0 };
+    std::atomic<bool> used{ false };
 
     ScreenReceiver screen;
     uint32_t dots[WIDTH * HEIGHT] = {}, whole[WIDTH * HEIGHT] = {}; // While it comes in, and the last one that was complete
@@ -75,6 +79,7 @@ private:
     }
     void begin() { // Nobody should play on with an old picture
         screen.restart();
+        tv.restart();
         for (uint32_t &d : dots) d = 0xFF000000;
         show();
     }
@@ -103,11 +108,15 @@ private:
                     std::lock_guard<std::mutex> guard(soundLock);
                     sound.read(data, size, played);
                 }
+                else if (data[0] == lan::TV_PART_OF) tv.read(data, size);
+                else if (data[0] == MUSIC_PART) tv.readSound(data, size);
                 else if (data[0] == SEAT && size >= int(sizeof(Seat))) {
                     player_ = std::min<int>(data[1], lan::PLACES) - 1;
-                    shookAt = lan::microseconds() - (data[3] ? 0 : 1000000);
+                    shookAt = lan::microseconds() - (data[3] & SHAKES ? 0 : 1000000);
+                    used = data[3] & IN_USE;
                 }
             });
+            tv.draw([&](const void *data, int size) { net.send(data, size); });
             const uint32_t now = lan::microseconds();
             if (changed && now - since > 100000) show(), changed = false; // The end of it doesn't come
             const bool isJoined = net.now() == lan::Client::JOINED;
@@ -123,7 +132,7 @@ private:
             State s = {};
             s.type = STATE;
             s.number = big(++number);
-            s.buttons = big(held | HEARS | PACKS);
+            s.buttons = big(held | HEARS | PACKS | wants);
             net.send(&s, sizeof(s));
         }
         net.shut();

@@ -15,6 +15,7 @@ static const struct {
 } lines[] = {
     { "picture", &Choices::sharp, { "original", "sharp" } },
     { "player1", &Choices::playerOne, { "both", "controller", "phone" } },
+    { "phonetv", &Choices::phoneTv, { "fast", "sharp" } },
     { "rumble", &Choices::rumble, { "player1", "everyone", "whenhit" } },
     { "fps", &Choices::showSpeed, { "off", "on" } },
 };

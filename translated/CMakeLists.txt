@@ -37,7 +37,7 @@ endforeach()
 
 # What needs a window. The benchmark has none
 if(TARGET four-swords)
-  foreach(file tv players menu choices controls-sdl controls-switch)
+  foreach(file tv device-tv players menu choices controls-sdl controls-switch)
     target_sources(four-swords PRIVATE ${CMAKE_SOURCE_DIR}/source/${file}.cpp)
   endforeach()
   set(LETTERS ${CMAKE_SOURCE_DIR}/../app/source/graphics/letters.bin)

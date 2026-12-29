@@ -9,7 +9,10 @@
 #include <cstring>
 #include "screen.h" // For big()
 
-static const int PIECES = 30, PIECE_WIDTH = 160, TV_PACKET = 1476, MOST_IN_PIECE = 1460;
+#ifndef TV_PACKET_SIZE // companion/lan.h has less room
+#define TV_PACKET_SIZE 1476
+#endif
+static const int PIECES = 30, PIECE_WIDTH = 160, TV_PACKET = TV_PACKET_SIZE, MOST_IN_PIECE = 1460;
 static const uint32_t ALL_PIECES = (1u << PIECES) - 1;
 enum : uint8_t { TV = 9, TV_GOT = 10, TV_MEND = 12 }; // The kinds of packets, after those in sound.h; 11 is in music.h
 
@@ -491,6 +494,7 @@ public:
         return true;
     }
 
+    uint32_t lastDone() const { return last; } // The number of the last picture that was drawn
     bool nextDraws() const { // Whether begin() would get a drawing
         const Slot *first = nullptr;
         for (const Slot &s : slots)

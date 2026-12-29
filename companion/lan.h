@@ -14,9 +14,12 @@
 
 // A network carries 1500 bytes at once: 28 are for IP and UDP, and 8 for our head
 #define SCREEN_PACKET 1464
+#define TV_PACKET_SIZE 1460 // After TvPart
 #include "../handheld/link.h"
+#include "../handheld/music.h"
 #include "../handheld/screen.h"
 #include "../handheld/sound.h"
+#include "../handheld/tv.h"
 
 namespace lan {
 static const uint16_t PORT = 45164;
@@ -27,6 +30,10 @@ static const uint32_t GONE_AFTER = 3000000; // Microseconds without a word
 
 struct Head { // All numbers are big-endian. The session is 0 until there is one
     uint32_t magic, session;
+};
+enum : uint8_t { TV_PART_OF = 0x20, TV_GOT_OF }; // Each with a packet of handheld/tv.h after it
+struct TvPart { // The TV's picture is one of 320 by 240, or two by two of those (grid 2) that go out in step
+    uint8_t type, stream, grid, unused;
 };
 enum : uint8_t { HELLO = 0x40, WELCOME, FULL, BYE };
 struct Greeting { // The device is a number that it makes up once, so it gets its place back after a dropout

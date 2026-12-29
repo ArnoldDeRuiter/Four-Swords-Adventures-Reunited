@@ -2,12 +2,13 @@
 #pragma once
 #include <atomic>
 #include <mutex>
-#include "lan.h"
+#include "tv-host.h"
 
 class CompanionHost {
 public:
     static const int PER_FRAME = 4; // How often round() should be called in each frame
     lan::Host net;
+    TvForDevices tv; // Its picture() and sound() are for the game
 
     bool open(uint16_t port = lan::PORT) { return net.open(port); }
 
@@ -20,6 +21,7 @@ public:
         return false;
     }
     void shake(int place, bool on) { devices[place].shakes = on; }
+    void use(int place, bool on) { devices[place].inUse = on; } // Its GBA shows more than "Look at the TV screen!"
     void seat(int place, int player) { devices[place].player = player; } // Whose GBA it shows, or -1
     void show(int player, const uint32_t *picture) { // 160 rows of 256 dots, as the emulator makes them
         for (Device &d : devices) {
@@ -39,15 +41,23 @@ public:
 
     // From the network's thread
     void round() {
-        net.receive([&](int place, const uint8_t *data, int size) { read(devices[place], data, size); });
+        net.receive([&](int place, const uint8_t *data, int size) { data[0] == lan::TV_GOT_OF ? tv.arrived(place, data, size) : read(devices[place], data, size); });
         turn++;
         for (int i = 0; i < lan::PLACES; i++) sendTo(i);
+        TvForDevices::Wishes wishes[lan::PLACES];
+        for (int i = 0; i < lan::PLACES; i++) {
+            const Device &d = devices[i];
+            if (d.there && lan::microseconds() - d.heardAt < 100000) wishes[i] = { bool(d.wants & WATCHES), bool(d.wants & FAST), bool(d.wants & MUSIC) };
+            else wishes[i] = { tv.shows(i), false, false }; // For a moment without a word it needn't begin anew
+        }
+        tv.round(wishes, [&](int place, const void *data, int size) { net.send(place, data, size); });
     }
 
 private:
     struct Device {
-        std::atomic<bool> there{ false }, hears{ false }, shakes{ false };
-        bool shook = false;
+        std::atomic<bool> there{ false }, hears{ false }, shakes{ false }, inUse{ false };
+        uint8_t told = 0; // The flags
+        uint32_t wants = 0; // About the TV
         std::atomic<int> player{ -1 };
         std::atomic<uint32_t> keys{ 0 };
         uint32_t heardAt = 0, joined = 0;
@@ -69,6 +79,7 @@ private:
             d.heardAt = now;
             d.hears = b & HEARS;
             d.packs = b & PACKS;
+            d.wants = b & (WATCHES | FAST | MUSIC);
             d.keys = (b & 0x0F0003FF) | (b >> 28 & 15) << 4; // The left stick's directions are the highest four
         }
         else if (data[0] == ARRIVED && size >= int(sizeof(Arrived))) {
@@ -82,8 +93,8 @@ private:
         Device &d = devices[place];
         const bool there = net.there(place);
         const int player = d.player;
-        const bool shakes = d.shakes;
-        bool tell = turn % (shakes ? 8 : 120) == 0 || shakes != d.shook;
+        const uint8_t flags = (d.shakes ? SHAKES : 0) | (d.inUse ? IN_USE : 0);
+        bool tell = turn % (flags & SHAKES ? 8 : 30) == 0 || flags != d.told;
         if (there && (!d.there || d.joined != net.joined(place) || d.shows != player)) {
             std::lock_guard<std::mutex> guard(d.lock);
             if (d.joined != net.joined(place)) d.sound.forget(), d.heardAt = lan::microseconds();
@@ -93,14 +104,14 @@ private:
             d.shows = player;
             tell = true;
         }
-        if (!there) d.keys = 0, d.hears = false;
+        if (!there) d.keys = 0, d.hears = false, d.wants = 0;
         d.there = there;
         if (!there) return;
         const uint32_t now = lan::microseconds();
         if (now - d.heardAt > 1000000) d.keys = 0; // Its buttons aren't held for good if it's gone
         if (tell) {
-            const Seat seat = { SEAT, uint8_t(player + 1), VERSION, shakes };
-            d.shook = shakes;
+            const Seat seat = { SEAT, uint8_t(player + 1), VERSION, flags };
+            d.told = flags;
             net.send(place, &seat, sizeof(seat));
         }
         if (now - d.heardAt > 60000) return; // It has too much to do, and more would only make that worse

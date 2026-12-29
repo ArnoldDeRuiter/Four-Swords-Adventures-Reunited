@@ -192,6 +192,7 @@ bool gbasPossible() {
     return good;
 }
 static bool begin() {
+    devices.tv.onThread = [] { plat_thread_role(ThreadRole::Device, "tv-packer"); };
     if (devices.open())
         std::thread([] {
             while (true) devices.round(), std::this_thread::sleep_for(std::chrono::microseconds(16683 / CompanionHost::PER_FRAME));

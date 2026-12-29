@@ -25,8 +25,8 @@ memory-%: build/check-memory
 threads-%: build/check-threads # Newer kernels place programs where the sanitizer can't work, unless they're told not to
 	setarch -R $< $*
 check: # The parts at the same time, but the two builds one after the other, as they use the same ports
-	$(MAKE) -j4 -Otarget memory-1 memory-2 memory-3 memory-4
-	$(MAKE) -j3 -Otarget threads-2 threads-3 threads-4
+	$(MAKE) -j7 -Otarget memory-1 memory-2 memory-3 memory-4 memory-5 memory-6 memory-7
+	$(MAKE) -j5 -Otarget threads-2 threads-3 threads-4 threads-5 threads-6
 
 clean:
 	rm -rf build

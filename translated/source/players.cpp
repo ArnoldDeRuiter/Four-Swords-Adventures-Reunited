@@ -13,6 +13,7 @@
 #include "../gcn-recomp/runtime/input_script.h"
 #include "card.h"
 #include "choices.h"
+#include "device-tv.h"
 #include "controls.h"
 #include "game-hooks.h"
 #include "gbas.h"
@@ -130,6 +131,7 @@ static void seatDevices() {
             showMessage("Phone connected", "It shows this player's Game Boy Advance", 6, s.player);
         }
         devices.seat(i - 4, s.player);
+        devices.use(i - 4, s.player >= 0 && gbaInUse(s.player));
     }
 }
 static void updateSeats() {
@@ -326,11 +328,15 @@ static const bool installed = [] {
     g_frontend.pads = updatePlayers;
     g_frontend.place = placeGame;
     g_frontend.overlay = drawTv;
-    g_frontend.presented = [](unsigned, const float *) { menuPictureShown(); };
+    g_frontend.presented = [](unsigned texture, const float *rect) {
+        menuPictureShown();
+        showOnDevices(texture, rect);
+    };
     g_frontend.again = menuHoldsGame;
     g_frontend.mix = [](int16_t *out, int frames) {
         if (menuHoldsGame()) memset(out, 0, frames * 4);
         else mixGbas(out, frames);
+        devices.tv.sound(out, frames);
     };
     return true;
 }();

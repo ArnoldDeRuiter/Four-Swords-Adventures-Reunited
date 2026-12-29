@@ -11,8 +11,9 @@ enum : uint8_t { STATE = 4, SEAT = 7 }; // A packet's first byte. 5 and 6 are in
 
 static const uint8_t VERSION = 1; // Goes up when both apps have to be new. The 3DS says so if it isn't the same
 struct Seat { // Twice a second, from the game
-    uint8_t type, player, version, shakes; // The player from 1, or 0 if there's no place. Only companion/ can make a device shake
+    uint8_t type, player, version, flags; // The player from 1, or 0 if there's no place. The flags are only for companion/
 };
+enum : uint8_t { SHAKES = 1, IN_USE = 2 }; // Flags: the device shakes, and its GBA shows more than that one should look at the TV
 // Among the buttons: it can play sound, it shows the TV's picture (tv.h) too, it wants 60 of those a second instead of 30, and the TV's
 // sound (music.h)
 static const uint32_t HEARS = 1 << 16, WATCHES = 1 << 17, FAST = 1 << 18, MUSIC = 1 << 19,

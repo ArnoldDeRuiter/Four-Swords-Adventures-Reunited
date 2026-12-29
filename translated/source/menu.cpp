@@ -17,6 +17,7 @@ static const struct {
 } options[] = {
     { "Picture", &Choices::sharp, { "Original", "Sharp" } },
     { "Player 1 Uses", &Choices::playerOne, { "Both", "Controller", "Phone" } },
+    { "TV on Phones", &Choices::phoneTv, { "Fast", "Sharp" } },
     { "Rumble", &Choices::rumble, { "Player 1 Only", "Everyone", "When Hit" } },
     { "GBA Volume", &Choices::gbaVolume, {} }, // A bar instead of words
     { "Show FPS", &Choices::showSpeed, { "Off", "On" } },
@@ -27,6 +28,7 @@ static_assert(COUNT <= MENU_LINES);
 void applyChoices() {
     gx::render_set_sharp(choices.sharp);
     gbaVolume = choices.gbaVolume;
+    devices.tv.sharpness = choices.phoneTv ? 2 : 1;
     showSpeed = choices.showSpeed;
 }
 

@@ -184,8 +184,9 @@ public:
         }
     }
     // Tells run(first, count) for each row of corners to draw. A small gap is drawn too, as beginning anew costs more
-    template <typename Run> void seen(const Draw &d, const MeshHead &h, Run run) const {
-        float by[2][3];
+    template <typename Run> void seen(const Draw &d, const MeshHead &h, Run run, const Ground *g = nullptr) const { // With the ground, those that it may move into sight too
+        float by[2][3], more[2] = {};
+        for (int i = 0; i < 2 && g; i++) for (int k = 0; k < 3; k++) more[i] += fabsf(d.place[i][k]) * g->most[k] / 8;
         for (int i = 0; i < 2; i++) for (int k = 0; k < 3; k++) by[i][k] = ldexpf(d.place[i][k], -h.shifts[k]);
         int from = -1, to = 0;
         for (int n = 0; n < int(boxes.size()); n++) {
@@ -197,7 +198,7 @@ public:
                     const float p = by[i][k] * b.least[k], q = by[i][k] * b.most[k];
                     least += std::min(p, q), most += std::max(p, q);
                 }
-                out |= least > 1.01f || most < -1.01f;
+                out |= least - more[i] > 1.01f || most + more[i] < -1.01f;
             }
             if (out) continue;
             if (from >= 0 && n - to > 1) run(from * PART, (to - from) * PART), from = -1;

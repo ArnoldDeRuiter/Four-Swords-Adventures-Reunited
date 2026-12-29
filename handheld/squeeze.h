@@ -16,6 +16,9 @@ inline void length(std::vector<uint8_t> &to, uint32_t n) {
 }
 // Only for one thread. `before` stands right before the data. 
 static const int BITS = 13;
+// Two bytes for how far back something is only reach 64 KB. In large data the same things are mostly at about the same place in the data before, so
+// with `far` half of the numbers count from there. Only for data before of more than LARGE bytes
+static const uint32_t HALF = 32768, LARGE = 49152;
 inline void squeeze(const uint8_t *before, uint32_t beforeSize, const uint8_t *data, uint32_t size, std::vector<uint8_t> &to) {
     static std::vector<uint8_t> all;
     static std::vector<int32_t> table;
@@ -56,7 +59,7 @@ inline void squeeze(const uint8_t *before, uint32_t beforeSize, const uint8_t *d
     put(end - from, 0, 0);
 }
 // `to` has room for size bytes. False if the data makes no sense
-inline bool undo(const uint8_t *before, uint32_t beforeSize, const uint8_t *p, uint32_t packed, uint8_t *to, uint32_t size, bool near = false) { // Near: from differ()
+inline bool undo(const uint8_t *before, uint32_t beforeSize, const uint8_t *p, uint32_t packed, uint8_t *to, uint32_t size, bool near = false, bool far = false) { // Near: from differ(). Far: as it was told, too
     const uint8_t *const end = p + packed;
     uint32_t at = 0;
     const auto more = [&](uint32_t &n) {
@@ -83,7 +86,8 @@ inline bool undo(const uint8_t *before, uint32_t beforeSize, const uint8_t *p, u
         p += plain, at += plain;
         if (p == end) break;
         if (end - p < 3 - near) return false;
-        const uint32_t back = near ? p[0] << 8 | p[1] : p[0] << 16 | p[1] << 8 | p[2];
+        uint32_t back = near ? p[0] << 8 | p[1] : p[0] << 16 | p[1] << 8 | p[2];
+        if (far && back >= HALF) back += beforeSize - HALF - HALF / 2;
         p += 3 - near;
         if (again == 15 && !more(again)) return false;
         again += LEAST;
@@ -108,7 +112,7 @@ struct Room { // What it needs meanwhile. Each thread has one of its own
     std::vector<int32_t> table, last; // Where each kind of four bytes was last, and for each place the one before
     int ways = 13; // Fewer for small data, as the table is cleared each time
 };
-inline void differ(const std::vector<uint8_t> &before, const std::vector<uint8_t> &data, std::vector<uint8_t> &to, Room &room) {
+inline void differ(const std::vector<uint8_t> &before, const std::vector<uint8_t> &data, std::vector<uint8_t> &to, Room &room, bool far = false) {
     static const uint32_t TRIES = 4, FAR = 65535;
     const uint32_t WAYS = room.ways;
     auto &all = room.all;
@@ -123,7 +127,9 @@ inline void differ(const std::vector<uint8_t> &before, const std::vector<uint8_t
     const auto add = [&](uint32_t i) { if (i + 4 <= end) { const uint32_t k = place(i); last[i] = table[k], table[k] = i; } };
     const auto same = [&](uint32_t a, uint32_t b) { uint32_t n = 0; while (b + n < end && d[a + n] == d[b + n]) n++; return n; };
     const auto length = [&](uint32_t n) { for (; n >= 255; n -= 255) to.push_back(255); to.push_back(n); };
-    for (uint32_t i = end > FAR ? std::min(start, end - FAR) : 0; i < start; i++) add(i);
+    const uint32_t least = start - HALF / 2; // The first that counts from there
+    const auto reaches = [&](uint32_t n) { return far ? n < HALF || n - least < HALF : n <= FAR; };
+    for (uint32_t i = !far && end > FAR ? std::min(start, end - FAR) : 0; i < start; i++) add(i);
     uint32_t from = start, back = start;
     const auto put = [&](uint32_t plain, uint32_t more) {
         to.push_back(std::min<uint32_t>(plain, 15u) << 4 | std::min<uint32_t>(more, 15u));
@@ -132,10 +138,11 @@ inline void differ(const std::vector<uint8_t> &before, const std::vector<uint8_t
     };
     for (uint32_t i = start; i < end;) {
         uint32_t best = 0, at = 0;
-        if (back && back <= i && back <= FAR) best = same(at = i - back, i); // As far back as the last time
+        if (back && back <= i) best = same(at = i - back, i); // As far back as the last time
         if (best < 24 && i + 4 <= end) {
             int32_t k = table[place(i)];
-            for (uint32_t n = 0; n < TRIES && k >= 0 && i - k <= FAR; n++, k = last[k]) {
+            for (uint32_t n = 0; n < TRIES && k >= 0 && (far || i - k <= FAR); n++, k = last[k]) {
+                if (!reaches(i - k)) continue;
                 if (best && (i + best >= end || d[k + best] != d[i + best])) continue;
                 const uint32_t m = same(k, i);
                 if (m > best) best = m, at = k;
@@ -147,7 +154,8 @@ inline void differ(const std::vector<uint8_t> &before, const std::vector<uint8_t
         }
         put(i - from, best - LEAST);
         back = i - at;
-        to.push_back(back >> 8), to.push_back(back);
+        const uint32_t told = far && back >= HALF ? back - least + HALF : back;
+        to.push_back(told >> 8), to.push_back(told);
         if (best - LEAST >= 15) length(best - LEAST - 15);
         for (uint32_t k = 0; k < best; k++) add(i + k);
         from = i += best;

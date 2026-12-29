@@ -92,6 +92,7 @@ static void readLine(const char *line) {
     else if (is("gbalog")) gbaLogs = APP_FOLDER;
     else if (is("together")) gbasTogether = true;
     else if (is("pad")) padOnTv = true;
+    else if (is("wholegame")) test.wholeGame = true;
     // Pictures, movies and sound
     else if (sscanf(line, "shot %u", &frame) == 1) pictures.add(frame);
     else if (sscanf(line, "replay %u", &a) == 1) test.replays = a;

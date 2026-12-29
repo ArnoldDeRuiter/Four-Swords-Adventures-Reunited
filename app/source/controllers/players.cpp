@@ -1,6 +1,6 @@
 // The GamePad is player 1 and the Wii Remotes the others, or the remotes are everyone and the GamePad only has the menu.
 // GameCube controllers in an adapter come before both (see Seats in gamecube.h). If player 1 has one of those by choice, or a
-// 3DS, their GBA is on the TV, and the GamePad still plays along, in case the adapter or the 3DS isn't there
+// 3DS, the GamePad still plays along, and as long as the adapter or the 3DS isn't there, their GBA is on the GamePad too
 #include "players.h"
 #include <cstring>
 #include "adapter.h"
@@ -57,6 +57,16 @@ static uint32_t late(int player, uint32_t held, bool forget) {
     return (held & ~both) | then;
 }
 
+static bool gamepadStandsIn(bool change) {
+    // Player 1 chose a GameCube controller or a 3DS, but none is there. A second passes first when it leaves, in case it's back
+    static int goneFor = 0;
+    if (choices.playerOne != USES_GAMECUBE && choices.playerOne != USES_3DS) return false;
+    bool there = false;
+    for (int i = 0; i < CONTROLLERS; i++) there |= i != GAMEPAD && connected[i] && seats.player[i] == 0;
+    goneFor = there ? 0 : change ? 60 : goneFor + 1;
+    return goneFor >= 60;
+}
+
 static bool updateSeats() {
     // Returns if it changed who plays with what
     static bool started = false;
@@ -70,14 +80,15 @@ static bool updateSeats() {
         static const char *const who[] = { "The GamePad is player 1, remotes are 2 to 4", "Remotes are players 1 to 4",
             "GameCube port 1 is player 1", "The first Nintendo 3DS is player 1" };
         showMessage(who[choices.playerOne],
-            choices.playerOne == USES_GAMECUBE  ? "Press Start and Z together for options"
-                : choices.playerOne == USES_3DS ? "Press Start and Select together for options"
-                                                : "Press + and - together for options",
+            choices.playerOne == USES_GAMECUBE  ? "Start and Z together, or a click on the GamePad's right stick: options"
+                : choices.playerOne == USES_3DS ? "Start and Select together, or a click on the GamePad's right stick: options"
+                                                : "Click the right stick for options, or press + and - together",
             started ? 5 : 12);
     }
+    gamepadIsFirst = choices.playerOne == USES_GAMEPAD || gamepadStandsIn(change || !started);
     started = true;
     was = choices.playerOne;
-    gamepadIsFirst = choices.playerOne == USES_GAMEPAD;
+    gamepadShowsGame = choices.wholeGame;
     return change;
 }
 

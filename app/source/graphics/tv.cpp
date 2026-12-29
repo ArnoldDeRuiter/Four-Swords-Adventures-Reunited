@@ -27,7 +27,8 @@ struct Place {
 static const float TV_WIDTH = 1920, TV_HEIGHT = 1080, GBA_SHAPE = 1.5f; // Width by height
 static Place gamePlace = { 0, 0, 1440, 1080 }, gbaPlaces[4]; // Without a width it isn't shown
 
-bool gamepadIsFirst = false, padOnTv = false;
+bool gamepadIsFirst = false, gamepadShowsGame = false, padOnTv = false;
+static float padGba = 0; // With the whole game on the GamePad: how far the GBA screen has grown over it, from 0 to 1
 uint32_t playersThere = 15, playersOn3ds = 0;
 static bool onPad(int i) { return !i && gamepadIsFirst; } // Player 1's screen is on the GamePad if they play with it, not on the TV
 static bool onTv(int i) { return !onPad(i) && !(playersOn3ds >> i & 1); }
@@ -120,15 +121,26 @@ static void countShown() {
     }
 }
 
+static float gbaOnPad() {
+    // How much of the GamePad player 1's GBA has, up to 1: always all of it, whatever they play with, unless the GamePad shows the whole game.
+    // Then the game has it, but for when they play with the GamePad and need their GBA
+    if (!gbaPorts || !gbaPicture(0)) return 0;
+    return !gamepadShowsGame ? 1 : gamepadIsFirst ? padGba : 0;
+}
 static void drawPad(float width, float height, const PartOf &game) {
-    // Player 1's GBA if the GamePad is what they play with, or else the game
-    if (gbaPorts && onPad(0) && gbaPicture(0)) {
-        const float times = std::max(1.0f, floorf(std::min(width / 240, height / 160)));
-        drawGba(0, { (width - 240 * times) / 2, (height - 160 * times) / 2, 240 * times, 160 * times }, 1);
-        return;
+    const float grown = gbaOnPad();
+    if (grown < 1) {
+        const float w = height * 4 / 3;
+        drawAt(game, { (width - w) / 2, 0, w, height }, 1, true);
     }
-    const float w = height * 4 / 3;
-    drawAt(game, { (width - w) / 2, 0, w, height }, 1, true);
+    if (grown > 0) {
+        const float times = std::max(1.0f, floorf(std::min(width / 240, height / 160))) * grown;
+        drawGba(0, { (width - 240 * times) / 2, (height - 160 * times) / 2, 240 * times, 160 * times }, 1);
+    }
+}
+static void growOnPad() {
+    const float goal = gbaPorts && gbaInUse(0) ? 1 : 0;
+    padGba = fabsf(goal - padGba) < 0.02f ? goal : padGba + (goal - padGba) * 0.3f;
 }
 
 void saveGbaScreens(const char *path) {
@@ -291,12 +303,13 @@ public:
 };
 
 bool showSpeed = false;
-static void drawSpeed(float unit) {
+static void drawSpeed(float unit, bool pad = false) { // First on the TV, and then on the GamePad
     // Pictures in the last half second, and the game's own speed, which counts the pictures that were left out too
     static const int WIDTH = 216, HEIGHT = 46;
     static Board board(WIDTH, HEIGHT);
     static uint32_t pictures = 0, stepsThen = 0;
     static OSTime then = 0;
+    if (pad) return board.draw(8, 8, WIDTH, HEIGHT, 0.6f, 1);
     pictures++;
     const OSTime now = OSGetTime();
     if (now - then > (OSTime)OSMillisecondsToTicks(500)) {
@@ -331,7 +344,7 @@ void showMessage(const char *first, const char *second, int seconds, int player)
     messageEnd = messageStart + (OSTime)OSSecondsToTicks(seconds);
     messageNew = true;
 }
-static void drawMessage(float unit) {
+static void drawMessage(float unit, float padWidth = 0, float padHeight = 0) {
     // Two lines near the bottom of the game's picture, with the player's number in their color if it's about one
     static const int MOST = 1300, HEIGHT = 136, PAPER_HEIGHT = 124, BADGE = 68;
     static Board board(MOST, HEIGHT);
@@ -356,6 +369,12 @@ static void drawMessage(float unit) {
     // It slides in from below, and out again
     const float time = std::min(OSTicksToMilliseconds(now - messageStart), OSTicksToMilliseconds(messageEnd - now)) / 250.0f;
     const float away = 1 - std::min(1.0f, time), top = TV_HEIGHT - HEIGHT - 32;
+    if (padWidth) {
+        static const float SCALE = 0.62f; // Larger than on the TV, or it couldn't be read
+        const float high = padHeight - HEIGHT * SCALE - 10;
+        board.draw((padWidth - width * SCALE) / 2, high + (padHeight - high) * away * away, width, HEIGHT, SCALE, 1);
+        return;
+    }
     board.draw(gamePlace.x + (gamePlace.w - width) / 2, top + (TV_HEIGHT - top) * away * away, width, HEIGHT, 1, unit);
 }
 
@@ -448,29 +467,37 @@ static void finishScreens() {
     lastSent = OSGetTime();
 }
 
+static void drawPadWhole(float width, float height, const PartOf &game) {
+    drawPad(width, height, game);
+    const bool alone = gamepadIsFirst && gamepadShowsGame; // Then nobody may be looking at the TV
+    if (alone && showSpeed) drawSpeed(1, true);
+    if (menuShown) drawMenu(false, width, height, 1);
+    else if (alone) drawMessage(1, width, height);
+}
+
 void showOnScreens(const PartOf &game) {
     waitForRoom();
     WHBGfxBeginRenderTV();
     WHBGfxClearColor(0, 0, 0, 1);
     const float unit = WHBGfxGetTVColourBuffer()->surface.height / TV_HEIGHT;
     if (gbaPorts) arrange();
+    growOnPad();
     gbaFirst = gamepadIsFirst ? 0 : -1;
     countShown();
     drawAt(game, gamePlace, unit, true);
     if (gbaPorts)
         for (int i = 0; i < 4; i++)
             if (gbaPlaces[i].w) drawGba(i, gbaPlaces[i], unit);
-    if (padOnTv) drawPad(854, 480, game);
     if (showSpeed) drawSpeed(unit);
     if (menuShown) drawMenu(true, TV_WIDTH, TV_HEIGHT, unit);
     else drawMessage(unit);
+    if (padOnTv) drawPadWhole(854, 480, game);
     WHBGfxFinishRenderTV();
 
     WHBGfxBeginRenderDRC();
     WHBGfxClearColor(0, 0, 0, 1);
     const GX2Surface &pad = WHBGfxGetDRCColourBuffer()->surface;
-    drawPad(pad.width, pad.height, game);
-    if (menuShown) drawMenu(false, pad.width, pad.height, 1);
+    drawPadWhole(pad.width, pad.height, game);
     WHBGfxFinishRenderDRC();
     finishScreens();
     GX2SetTVEnable(TRUE);
@@ -481,7 +508,7 @@ void refreshGbas() {
     // For steps whose picture is skipped: show the GBA screens in use anyway, over the last picture. Only if nothing waits for it
     static uint32_t *last[4];
     bool any = false;
-    for (int i = 0; i < 4; i++) any |= gbaPorts && (onTv(i) || onPad(i)) && gbaInUse(i) && gbaPicture(i) && gbaPicture(i) != last[i];
+    for (int i = 0; i < 4; i++) any |= gbaPorts && (onTv(i) || (!i && gbaOnPad() == 1)) && gbaInUse(i) && gbaPicture(i) && gbaPicture(i) != last[i];
     if (!any || screensWaiting() || !beginExtraPicture()) return;
     WHBGfxBeginRenderTV();
     const float unit = WHBGfxGetTVColourBuffer()->surface.height / TV_HEIGHT;
@@ -492,7 +519,7 @@ void refreshGbas() {
     }
     WHBGfxFinishRenderTV();
     WHBGfxBeginRenderDRC();
-    if (onPad(0) && gbaInUse(0)) {
+    if (gbaInUse(0) && gbaOnPad() == 1) { // While it grows, the game is behind it, which isn't here
         const GX2Surface &pad = WHBGfxGetDRCColourBuffer()->surface;
         drawPad(pad.width, pad.height, {});
     }

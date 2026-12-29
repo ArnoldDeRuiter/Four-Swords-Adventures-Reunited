@@ -35,7 +35,7 @@ HandheldStats handheldStats;
 struct Handheld {
     // Its node in the network is its number and 2, as the console itself is 1
     std::atomic<bool> there{ false }, hears{ false };
-    bool watches = false, fast = false, wantsMusic = false, mends = false, draws = false; // The TV's picture and sound. Only our thread uses these
+    bool watches = false, fast = false, wantsMusic = false, mends = false, draws = false, bends = false; // The TV's picture and sound. Only our thread uses these
     bool packs = false; // It knows packed packets of the GBA's screen
     TvSender tv;
     std::atomic<uint32_t> silence{ 0 }, shown{ 0 }, about{ 0 }, begun{ 0 }, holes{ 0 }, errors{ 0 }, drawing{ 0 }; // For the report, as in HandheldNotes
@@ -155,6 +155,7 @@ static struct Pretend { // Plays a 3DS that loses every ninth packet, for tests.
     void texture(int, const uint8_t *, uint32_t) {}
     void mesh(int, const uint8_t *, uint32_t) {}
     void drop(bool, int) {}
+    void bend(const Drawn::Ground &) {}
     void begin(int, int, int, int) { drawings++; }
     void state(int, const Drawn::State &) {}
     Drawn::Corner *room_(int n) { return room.resize(n), corners += n, room.data(); }
@@ -314,6 +315,7 @@ static void read(const uint8_t *data, uint32_t size, int number) {
         if ((buttons & WATCHES) && !h.watches) h.tv.restart(), drawn.forget();
         if ((buttons & DRAWS) && !h.draws) drawn.forget(); // It may have none of it any more
         h.draws = buttons & DRAWS;
+        h.bends = buttons & BENDS;
         h.watches = buttons & WATCHES;
         h.fast = buttons & FAST;
         h.wantsMusic = buttons & MUSIC;
@@ -344,7 +346,7 @@ static void read(const uint8_t *data, uint32_t size, int number) {
 static void receive() {
     alignas(64) static uint8_t data[1536];
     if (test.handheldAt != ~0u) {
-        alignas(64) const State s = { STATE, 0, 0, HEARS | WATCHES | MUSIC | MENDS | (test.handheldDraws ? DRAWS : 0), 0, 0 };
+        alignas(64) const State s = { STATE, 0, 0, HEARS | WATCHES | MUSIC | MENDS | BENDS | (test.handheldDraws ? DRAWS : 0), 0, 0 };
         for (int i = 0; i < test.handhelds; i++) {
             Pretend &pretend = pretends[i];
             if (!handhelds[i].there || (i && graphicsFrames - test.handheldAt - 1500 < 120)) continue;
@@ -492,8 +494,10 @@ static void sendTv() {
     if (p && things) drawingSent(number);
     if (draws && !menuIsShown()) {
         TvSender::AllFates fates;
+        bool waves = true;
         for (const Handheld &h : handhelds)
-            if (h.there && h.watches) fates.add(h.tv);
+            if (h.there && h.watches) fates.add(h.tv), waves &= h.bends;
+        drawingsHaveWaves(waves);
         drawn.ask(fates, fast);
     }
     // All of them share what the wireless can carry, about 1.2 MB a second

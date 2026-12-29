@@ -202,6 +202,11 @@ extern "C" void game_fn_802FC268(uint8_t *self, const float *position, int layer
 
     Layer *l = (Layer *)onOurStack(findLayer, self, position, tiles);
     if (!l->size) return;
+    // Its corners, one of two tables in turn. Blows and explosions send waves through the ground, which the game puts in there for each picture
+    const int turn = map.word(0x2388) & 1;
+    const bool waves = int(map.word(0xC21C)) > 0;
+    onOurStack(groundAt, (const uint8_t *)map.word(0x100 + turn * 4), 65 * 65 * 12, waves);
+    onOurStack(groundAt, (const uint8_t *)map.word(0x108 + turn * 4), 65 * 65 * 4, waves);
     const uint8_t *commands = l->commands;
     if (!commands) {
         uint8_t *spare = spareCommands();

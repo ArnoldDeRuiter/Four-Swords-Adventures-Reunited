@@ -17,10 +17,11 @@ struct Seat { // Twice a second, from the game
 // sound (music.h)
 static const uint32_t HEARS = 1 << 16, WATCHES = 1 << 17, FAST = 1 << 18, MUSIC = 1 << 19,
                       MENDS = 1 << 21; // It knows TV_MEND (tv.h), since 1.1.1. The touch screen is 20
-static const uint32_t DRAWS = 1 << 12; // It can draw the TV's picture itself (drawn.h), and wants to. 22, 23 and 24 meant that with older forms, which were never public
+static const uint32_t DRAWS = 1 << 12; // It can draw the TV's picture itself (drawn.h), and wants to. 23 and 24 (and 22) meant that with older forms, which were never public
+static const uint32_t BENDS = 1 << 22; // It knows ground that a wave goes through, and rows of small things (drawn.h, drawn-rows.h)
 static const uint32_t PACKS = 1 << 13; // It knows packed packets of the GBA's screen (screen.h)
 static const uint32_t KEYS = 0xFF10CFFF; // What hidKeysHeld() uses: the buttons, the touch screen, a New 3DS's C-Stick (24 to 27) and the Circle Pad
-static_assert(!(KEYS & (HEARS | WATCHES | FAST | MUSIC | MENDS | DRAWS | PACKS)), "24 was the C-Stick to the right, held all the time");
+static_assert(!(KEYS & (HEARS | WATCHES | FAST | MUSIC | MENDS | DRAWS | PACKS | BENDS)), "24 was the C-Stick to the right, held all the time");
 struct State { // From the 3DS, 60 times a second
     uint8_t type, why; // What the system said when it lost the network the last time: its state and why (4 bits each)
     uint16_t number;

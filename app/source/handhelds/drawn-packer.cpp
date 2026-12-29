@@ -45,7 +45,7 @@ static std::atomic<uint32_t> every{ 1 }, current{ 0 }, forgets{ 0 }; // Current:
 static const uint32_t TICKETS = 32, WAITS = 0, DROPPED = ~0u;
 static std::atomic<uint32_t> numbers[TICKETS];
 
-static std::atomic<bool> stopping{ false };
+static std::atomic<bool> stopping{ false }, waves{ true };
 static OSThread *thread = nullptr;
 static OSEvent begin;
 static const uint32_t MOST_COMMANDS = 0x80000;
@@ -96,7 +96,7 @@ static void makeOne(const Offer &o, Result &r) {
     g.apart = true;
     g.endFrame = false;
     g.renewVersions();
-    maker->drawnAt = o.writes;
+    maker->drawnAt = o.writes, maker->knowsWaves = waves;
     const uint32_t loads = maker->loading;
     static uint32_t failures = 0; // Looking for all that can't be drawn takes longer than giving up at the first, so it's only done now and then
     maker->found = failures % 30 == 1 ? tell : nullptr;
@@ -179,6 +179,17 @@ void offerDrawing(const Gx &from, const uint8_t *all, uint32_t bytes) {
     OSSignalEvent(&begin);
     drawnStats.copied += uint32_t(OSTicksToMicroseconds(OSGetTime() - begun));
 }
+void textureChanged(const uint8_t *from, uint32_t size) {
+    if (!thread) return;
+    static uint32_t frame = 0, copied = 0; // Bytes in this picture. A new room has far more than there's time for, and what's new there seldom changes at once
+    if (frame != graphicsFrames) frame = graphicsFrames, copied = 0;
+    const bool copy = size <= 0x10000 && copied + size <= 0x40000;
+    if (copy) copied += size;
+    maker->changedTo(from, size, writeCount, copy);
+}
+void groundAt(const uint8_t *table, uint32_t size, bool moves) {
+    if (thread) maker->changedTo(table, size, writeCount, moves);
+}
 uint32_t oldestRead() {
     const uint32_t n = finished; // If it's done meanwhile, it's only kept a little longer
     return n == offered ? graphicsFrames : offers[n % OFFERS].frame;
@@ -211,6 +222,7 @@ Drawn3ds packedDrawing(const Packed *&p) {
     if (r.made == DrawnMaker::DRAWING) return Drawn3ds::READY;
     return r.trouble ? Drawn3ds::CANT : Drawn3ds::WAITS;
 }
+void drawingsHaveWaves(bool all) { waves = all; }
 void drawingSent(uint32_t number) { put(number); }
 void dropDrawings() {
     want = NOTHING;

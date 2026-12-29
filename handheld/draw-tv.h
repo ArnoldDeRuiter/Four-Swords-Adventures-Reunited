@@ -34,6 +34,7 @@ struct Drawing {
         order = (u16 *)linearAlloc((ORDERS * 6 + CORNERS) * 2), plain = order + ORDERS * 6;
         for (Drawn::Corner *&c : rooms) c = (Drawn::Corner *)linearAlloc(CORNERS * sizeof(Drawn::Corner));
         corners = rooms[0];
+        for (Drawn::Dot *&d : bentRooms) d = (Drawn::Dot *)linearAlloc(BENT_DOTS * sizeof(Drawn::Dot)); // Without them waves aren't seen, but nothing else is wrong
         for (u32 *&l : listRooms) l = (u32 *)linearAlloc(LIST * 4);
         DVLB_s *const code = DVLB_ParseFile((u32 *)cornerShader, cornerShaderEnd - cornerShader);
         if (!target || !order || !rooms[0] || !rooms[1] || !listRooms[0] || !listRooms[1] || !code) return false;
@@ -62,7 +63,7 @@ struct Drawing {
     // Reads what's to draw next, also while the chip still draws the last one. False if there's nothing
     bool prepare(const u8 *data, u32 size, bool shows) {
         const u64 begun = svcGetSystemTick();
-        draws.clear(), used = 0;
+        draws.clear(), used = 0, ground = nullptr;
         if (kinds.size() > 2000) rest(), kinds.clear(), goingStates.clear(), going.clear();
         if (!reader.read(data, size, *this, shows) || draws.empty()) return false;
         brighten();
@@ -207,6 +208,7 @@ struct Drawing {
         draws.push_back({ d, used, d.count });
         if (!(d.flags & Drawn::MESH)) used += d.count;
     }
+    void bend(const Drawn::Ground &g) { ground = &g; }
     u32 failed = 0; // Things there was no room for
     bool noRoom = false;
 
@@ -266,6 +268,23 @@ private:
     u16 *order = nullptr, *plain = nullptr; // Two triangles for each four corners, and each corner once
     Drawn::Corner *corners = nullptr, *rooms[2] = {};
     int used = 0;
+    // Ground that a wave goes through: its corners as they are in this picture. Most maps are drawn twice, and only what's seen is worked out
+    static const int BENT_DOTS = 14000;
+    const Drawn::Ground *ground = nullptr;
+    Drawn::Dot *bentRooms[2] = {};
+    struct Bent { int mesh, at, count, to; };
+    std::vector<Bent> bent;
+    int bentUsed = 0;
+    const Drawn::Dot *bend(int number, int at, int count) {
+        const Mesh &m = meshes[number];
+        Drawn::Dot *const room = bentRooms[corners == rooms[1]];
+        for (const Bent &b : bent) if (b.mesh == number && b.at == at && b.count == count) return room + b.to;
+        if (!room || bentUsed + count > BENT_DOTS) return m.dots + at;
+        Drawn::bendDots(m.dots + at, count, m.head, *ground, room + bentUsed);
+        bent.push_back({ number, at, count, bentUsed });
+        bentUsed += count;
+        return room + bent.back().to;
+    }
     u32 *listRooms[2] = {}, *list = nullptr, listSize = 0; // What the chip has to do for the picture that's prepared
     std::vector<Order> draws, going;
     std::vector<Kind *> states, goingStates; // Going: what the chip is at, for the report when it gets stuck
@@ -384,7 +403,9 @@ private:
         C3D_DepthMap(true, 1, 1); // As the game has it: 0 is near, 1 far
         C3D_CullFace(GPU_CULL_NONE);
         C3D_FixedAttribSet(2, 0, 0, 0, 0);
+        bent.clear(), bentUsed = 0;
         issue();
+        if (bentUsed) GSPGPU_FlushDataCache(bentRooms[corners == rooms[1]], bentUsed * sizeof(Drawn::Dot));
         if (gpuCmdBufOffset) {
             for (u32 what : { GPUREG_FRAMEBUFFER_FLUSH, GPUREG_FRAMEBUFFER_INVALIDATE, GPUREG_EARLYDEPTH_CLEAR }) GPUCMD_AddWrite(what, 1); // As C3D_FrameSplit
             GPUCMD_Split(&list, &listSize);
@@ -441,12 +462,13 @@ private:
                 C3D_SetAttrInfo(&ofDots);
                 matrices(d, m->head);
                 small = false;
+                const Drawn::Ground *const moved = d.flags & Drawn::BENT ? ground : nullptr;
                 m->parts.seen(d, m->head, [&](int at, int count) {
                     if (gpuCmdBufOffset > u32(LIST - MOST_FOR_ONE)) return void(failed++);
-                    from_(m->dots + at, sizeof(*m->dots), 3);
+                    from_(moved ? bend(d.mesh, at, count) : m->dots + at, sizeof(*m->dots), 3);
                     changed = true;
                     fromList(m->head.triangles, count, wanted);
-                });
+                }, moved);
                 continue;
             }
             // Not all begin at a multiple of four, so each has its own beginning

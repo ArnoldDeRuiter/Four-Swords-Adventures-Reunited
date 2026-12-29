@@ -16,6 +16,7 @@ static const struct {
 } lines[] = {
     { "picture", &Choices::sharp, { "original", "sharp" } },
     { "player1", &Choices::playerOne, { "gamepad", "remote", "gamecube", "3ds" } },
+    { "gamepadshows", &Choices::wholeGame, { "gba", "game" } },
     { "rumble", &Choices::rumble, { "player1", "everyone", "whenhit" } },
     { "remotesound", &Choices::remoteSound, { "off", "on" } },
     { "3ds", &Choices::handhelds, { "off", "on" } },
@@ -35,6 +36,7 @@ static bool oldFileSays(const char *path, const char *word) {
 void readChoices() {
     if (test.on) { // Tests say it themselves, so that they always go alike
         choices.sharp = test.sharp;
+        choices.wholeGame = test.wholeGame;
         choices.handhelds = test.handheldAt != ~0u;
         return;
     }

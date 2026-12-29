@@ -296,6 +296,16 @@ static void showTitle() {
     Paper::title(topScreen());
     swapTop();
 }
+// A New 3DS has two more buttons for the screens. So there X and Y are Select and L, as on the Wii U's controllers
+static bool hasZ() {
+    return isNew;
+}
+static u32 tvKey() { return hasZ() ? KEY_ZL : KEY_X; }
+static u32 settingsKey() { return hasZ() ? KEY_ZR : KEY_Y; }
+static u32 forTheGame(u32 keys) {
+    if (hasZ()) keys = (keys & ~(KEY_X | KEY_Y | KEY_ZL | KEY_ZR)) | (keys & KEY_X ? KEY_SELECT : 0) | (keys & KEY_Y ? KEY_L : 0);
+    return keys;
+}
 static void tell(const char *first, const char *second = "", bool playing = false, const char *third = "") {
     // Playing: it's connected, so the buttons that change the screens work
     if (gbaBelow || numbers) return;
@@ -307,8 +317,8 @@ static void tell(const char *first, const char *second = "", bool playing = fals
     bool drew = Paper::line(s, 0, 58, first, Paper::BROWN, true, Paper::LARGE);
     drew |= Paper::line(s, 1, 82, second, Paper::BROWN, true);
     drew |= Paper::line(s, 2, 104, third, Paper::FADED, true);
-    drew |= Paper::line(s, 3, 134, playing ? "X: TV Picture On/Off" : "", Paper::BROWN, true);
-    drew |= Paper::line(s, 4, 151, playing ? "Y: Settings" : "", Paper::BROWN, true);
+    drew |= Paper::line(s, 3, 134, !playing ? "" : hasZ() ? "ZL: TV Picture On/Off" : "X: TV Picture On/Off", Paper::BROWN, true);
+    drew |= Paper::line(s, 4, 151, !playing ? "" : hasZ() ? "ZR: Settings" : "Y: Settings", Paper::BROWN, true);
     drew |= Paper::line(s, 5, 168, playing ? "Start+Select: Options" : "", Paper::BROWN, true);
     if (drew) showBottom();
 }
@@ -319,7 +329,7 @@ static void showGems() { // While it looks for the Wii U, the four Links' colors
     showBottom();
 }
 static bool drawsItself = true; // The TV's picture is drawn here where that's possible, or else the Wii U always sends pictures
-static bool fast = false; // 60 of the TV's pictures a second. A New 3DS begins with that
+static bool fast = true; // 60 of the TV's pictures a second, or 30
 
 // --- What someone chose, for the next time. It's only written if it changed, when the app closes ---
 
@@ -359,7 +369,7 @@ static void showNumbers(bool anew = false) {
     if (anew) Paper::begin(s, "Settings", canPlayMusic ? MUSIC_TOP - 4 : -1, withTv ? LIMIT_TOP - 4 : -1, withTv && drawing.works ? DRAW_TOP - 4 : -1);
     char text[64];
     if (withTv) snprintf(text, sizeof(text), "Picture Framerate:\t%lu FPS", shownLately);
-    else strcpy(text, "Picture Framerate:\tOff (X: On)");
+    else strcpy(text, hasZ() ? "Picture Framerate:\tOff (ZL: On)" : "Picture Framerate:\tOff (X: On)");
     Paper::line(s, 0, 35, text);
     // What a drawing needs comes between pictures, which doesn't count
     static int packed = 0;
@@ -379,7 +389,7 @@ static void showNumbers(bool anew = false) {
     Paper::line(s, 6, 150, text, Paper::FADED, true);
     snprintf(text, sizeof(text), "%s%d%%  %lu  %lu/%lu  %lu/%lu/%lu", third ? "3+" : "2+", lent, sendErrors, sound.begun, sound.holes, music.begun, music.holes, musicRevived);
     Paper::line(s, 7, 163, text, Paper::FADED, true);
-    Paper::line(s, 8, 178, "Y: Back to the Game", Paper::BROWN, true);
+    Paper::line(s, 8, 178, hasZ() ? "ZR: Back to the Game" : "Y: Back to the Game", Paper::BROWN, true);
     showBottom();
 }
 static const int SMALL_CLOSE = 50; // How wide the sign to close it is below the GBA's picture
@@ -406,7 +416,7 @@ static void arrange(bool again = false) { // Again: after other things were on t
     memset(bottomScreen(), 0, 320 * 240 * 2);
     const Paper::Board board = { bottomScreen(), 320 };
     static const char *const CLOSE = "Close";
-    static const char *const KEYS[][2] = { { "X:", " Hide TV" }, { "Y:", " Settings" }, { "Start+Select:", " Options" } };
+    const char *const KEYS[][2] = { { hasZ() ? "ZL:" : "X:", hasZ() ? " TV" : " Hide TV" }, { hasZ() ? "ZR:" : "Y:", " Settings" }, { "Start+Select:", " Options" } };
     board.sign(4, 219, SMALL_CLOSE, 20, 1);
     board.outlined(Paper::SMALL, CLOSE, 4 + (SMALL_CLOSE - Paper::widthOf(Paper::SMALL, CLOSE)) / 2, 222, Paper::WHITE);
     int x = 4 + SMALL_CLOSE, room = 320 - x;
@@ -511,7 +521,7 @@ static void lookForTaps() {
     static touchPosition at;
     static bool tapping = false;
     static u32 lastButton = 0;
-    if ((hidKeysDown() | hidKeysHeld()) & (KEY_X | KEY_Y)) lastButton = vblanks, tapping = false;
+    if ((hidKeysDown() | hidKeysHeld()) & (KEY_X | KEY_Y | tvKey() | settingsKey())) lastButton = vblanks, tapping = false;
     if (hidKeysDown() & KEY_TOUCH) {
         hidTouchRead(&at);
         tapping = at.px < 285 && vblanks - lastButton > 20;
@@ -602,7 +612,7 @@ static bool goesOn() {
     if (isBack.exchange(false)) countVblanks();
     return goes;
 }
-static u32 wishes() { return (hears ? HEARS : 0) | (withTv ? WATCHES : 0) | (fast ? FAST : 0) | (wantsMusic && canPlayMusic ? MUSIC : 0) | (drawsItself && drawing.works && !wantsPictures() ? DRAWS : 0) | MENDS | PACKS; }
+static u32 wishes() { return BENDS | (hears ? HEARS : 0) | (withTv ? WATCHES : 0) | (fast ? FAST : 0) | (wantsMusic && canPlayMusic ? MUSIC : 0) | (drawsItself && drawing.works && !wantsPictures() ? DRAWS : 0) | MENDS | PACKS; }
 static bool talk() {
     // Until the network is gone, to look for one again then. Returns false if the app should close
     static const char *const PLACES[] = { "All four places are taken.", "You Are Player 1", "You Are Player 2", "You Are Player 3",
@@ -628,14 +638,14 @@ static bool talk() {
         lastScan = vblanks;
         hidScanInput();
         if (closes()) stays = false;
-        if (hidKeysDown() & KEY_X) {
+        if (hidKeysDown() & tvKey()) {
             Locked l; // The other thread draws on the upper screen too
             withTv = !withTv;
             arrange();
         }
-        if (hidKeysDown() & KEY_Y) numbers = !numbers, arrange(); // Without the lock, or the sound would wait for the page
+        if (hidKeysDown() & settingsKey()) numbers = !numbers, arrange(); // Without the lock, or the sound would wait for the page
         lookForTaps();
-        held = (hidKeysHeld() & ~(HEARS | WATCHES | FAST | MUSIC | MENDS | DRAWS | PACKS)) | wishes();
+        held = (forTheGame(hidKeysHeld()) & ~(HEARS | WATCHES | FAST | MUSIC | MENDS | DRAWS | PACKS | BENDS)) | wishes();
         if (player >= 0 && !numbers) tell("Connected", PLACES[player], true);
         if (!numbers || vblanks - lastNumbers < 30) continue;
         lastNumbers = vblanks;
@@ -661,7 +671,6 @@ int main() {
     gfxSetDoubleBuffering(GFX_TOP, true);
     RecursiveLock_Init(&receiving);
     if (!startUnpackers()) return gfxExit(), 1;
-    fast = third;
     readChoices();
     showTitle();
     startSound();

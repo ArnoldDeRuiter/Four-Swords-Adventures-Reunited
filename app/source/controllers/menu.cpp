@@ -23,6 +23,7 @@ static const struct {
 } options[] = {
     { "Picture", &Choices::sharp, { "Original", "Sharp" } },
     { "Player 1 Uses", &Choices::playerOne, { "GamePad", "Wii Remote", "GameCube", "Nintendo 3DS" } },
+    { "GamePad Shows", &Choices::wholeGame, { "GBA Only", "Whole Game" } },
     { "Rumble", &Choices::rumble, { "Player 1 Only", "Everyone", "When Hit" } },
     { "Remote Sound", &Choices::remoteSound, { "Off", "On" } },
     { "Remote Volume", &Choices::remoteVolume, {} }, // A bar instead of words

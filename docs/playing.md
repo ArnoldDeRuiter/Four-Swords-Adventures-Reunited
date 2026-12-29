@@ -52,8 +52,8 @@ player 1, port 2 is player 2, and so on. You can plug them in and out while play
 cross and right for a line side by side. It works on the GamePad, the Pro and Classic Controller, a GameCube controller's C-Stick and the
 C-Stick of a New 3DS or New 2DS. On the others, hold L and press a direction.
 
-**On any 3DS, X and Y aren't Select and L.** They change what the 3DS shows (see [Playing with a Nintendo 3DS](#playing-with-a-nintendo-3ds)), so
-use its own Select and L buttons.
+**On a New 3DS or New 2DS XL, X is Select and Y is L too**, and ZL and ZR change what it shows. **An older 3DS or 2DS has no ZL and ZR**, so there X and Y
+do that, and you use its own Select and L buttons (see [Playing with a Nintendo 3DS](#playing-with-a-nintendo-3ds)).
 
 ## Options
 
@@ -63,7 +63,8 @@ down choose a line, A changes it, and B closes the options (2 and 1 on a sideway
 | Option | What it does |
 | --- | --- |
 | Picture | **Sharp** gives the pixel art crisp edges. **Original** is as smooth as on a GameCube |
-| Player 1 uses | **GamePad**: their GBA is on it. **Wii Remote**: remotes 1 to 4 are players 1 to 4. **GameCube**: port 1 of the adapter, and Wii Remotes 1 to 3 are players 2 to 4. With these two, player 1's GBA is on the TV. **Nintendo 3DS**: the first 3DS that joins. You can only choose this while the option Nintendo 3DS is on |
+| Player 1 uses | **GamePad**: their GBA is on it. **Wii Remote**: remotes 1 to 4 are players 1 to 4. **GameCube**: port 1 of the adapter, and Wii Remotes 1 to 3 are players 2 to 4. With these two, player 1's GBA is on the TV too. **Nintendo 3DS**: the first 3DS that joins. You can only choose this while the option Nintendo 3DS is on. Until the GameCube controller or 3DS is there, the GamePad plays as player 1 |
+| GamePad shows | **GBA only**: always player 1's GBA screen, whatever they play with. **Whole game**: the game, as on the TV. If player 1 uses the GamePad, their GBA screen takes its place while they need it, as in a house or a cave. So you can play alone without a TV |
 | Rumble | **When hit**: only the player who is hit feels it. **Everyone**: explosions and the like too, for all. **Player 1 only**: the same, but only for player 1. The game's own options turn rumble off |
 | Remote sound | The short tunes of the GBAs on the Wii Remotes' speakers. If it's off, they're on the TV |
 | Remote volume | How loud that is. Connected remotes beep when you change it |
@@ -88,11 +89,11 @@ works like the D-pad, and Start and Select together open the options.
 
 | On the 3DS | What it does |
 | --- | --- |
-| X | Turns the TV's picture off and on. While it's off, the GBA is large on the upper screen |
-| Y | Shows how it runs, and three settings that you change by touching them |
+| X (ZL on a New 3DS) | Turns the TV's picture off and on. While it's off, the GBA is large on the upper screen |
+| Y (ZR on a New 3DS) | Shows how it runs, and three settings that you change by touching them |
 | Touching the GBA's picture | Fills the screen's width, or shows it at its real size |
 | TV Sound | The game's music and sounds on the 3DS. It's off at first, as it takes a little speed. Your GBA's own sounds always play |
-| FPS Limit | 30 or 60 of the TV's pictures a second. A New 3DS or New 2DS begins with 60, others with 30. With **Picture** on Automatic, 60 is worth a try on those too. Pictures from the Wii U look a little less sharp with 60 |
+| FPS Limit | 30 or 60 of the TV's pictures a second. It begins with 60. If an older 3DS stutters, try 30. Pictures from the Wii U look a little less sharp with 60 |
 | Picture | **Automatic**: the 3DS draws the TV's picture itself where it can, which is sharper and smoother. Menus, videos and a few effects come from the Wii U. **From the Wii U**: all of it does |
 
 The picture can get less sharp for a moment when a lot of objects are moving, when you enter a new room or when the connection is weak. The app

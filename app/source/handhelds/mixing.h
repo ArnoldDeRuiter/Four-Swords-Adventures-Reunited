@@ -113,13 +113,124 @@ private:
     };
 
 public:
+    bool mayTint = false, tinted = false; // Whether the corners' color may be another, and is
+    int tint[4] = {};
     // unitOf: which of the 3DS's textures each of the game's steps uses. Null: only to find out which are used
     bool make(const Gx &g, const int *unitOf, Drawn::State &o) {
+        tinted = false;
+        if (mayTint && unitOf && !(g.bp[0] >> 10 & 15) && (g.bp[0xC0] & 0xFFFFFF) == 0x08428F && (g.bp[0xC1] & 0xFFFFF0) == 0x08F0F0 && g.bp[0x28] & 64) {
+            // Most small things: from one color to another by the texture. The second one is another for nearly each, as with a waterfall's mist. As the
+            // corners' color, which isn't used here, it leaves the settings the same for all of them, so the 3DS can draw them at once
+            o = {}, trouble = nullptr, used = 1;
+            const auto reg = [&](int i, int k) { return uint32_t(std::min(255, std::max(0, int(g.colors[i][k])))); };
+            for (int k = 0; k < 4; k++) tint[k] = reg(1, k);
+            const Term texture = { unitOf[0] + TEX0, 0, 0 }, light = { RAS, 0, 0 };
+            put(o, { INTERPOLATE, { light, { CONST, 0, reg(2, 0) << 16 | reg(2, 1) << 8 | reg(2, 2) }, texture }, 0 }, { MODULATE, { texture, light, KEEP }, 0 });
+            tinted = true;
+            return compare(g, o);
+        }
         if (mix(g, unitOf, o, false)) return true;
         return trouble == TOO_MANY && mix(g, unitOf, o, true);
     }
 
+    // Falling water mixes four textures, and a 3DS has three. So it's drawn in layers there: first the water, then what's bright in it, which is only added.
+    // With the thin water its alpha needs all four too. That's put together in the picture's own alpha first (`spoils`), so nothing may need that afterwards
+    struct Layer { uint32_t stages; Drawn::State state; }; // Which of the game's steps have its textures, as bits
+    bool spoils = false;
+    // What bends the picture behind it and gives it another color, as a whirlpool does. The color can be done here, without the bending: first what it takes
+    // away from the picture, then what it adds. 0 if it only bends
+    int tints(const Gx &g, Layer *to) {
+        if ((g.bp[0] >> 10 & 15) != 1 || (g.bp[0xC0] & 0xFFFFFF) != 0x08428F || (g.bp[0xC1] & 0xFFFFF0) != 0x08F0F0 || (g.bp[0xC2] & 0xFFFFFF) != 0x08F80F || (g.bp[0xC3] & 0xFFFFF0) != 0x08F070 || !(g.bp[0x28] >> 12 & 64)) return 0;
+        Drawn::State less = {};
+        trouble = nullptr, spoils = false;
+        if (!compare(g, less) || !less.blends || less.from != 6 || less.to != 7 || less.writes != 1) return 0;
+        uint32_t adds = 0, keeps = 0;
+        for (int k = 0; k < 3; k++) {
+            const int a = std::min(255, std::max(0, int(g.colors[2][k]))), b = std::min(255, std::max(0, int(g.colors[1][k])));
+            if (b < a) return 0;
+            adds = adds << 8 | a, keeps = keeps << 8 | (b - a);
+        }
+        if (!adds) return 0;
+        Drawn::State more = less;
+        const Term texture = { TEX0, 0, 0 };
+        const Part clear = { MODULATE, { texture, { CONST, 0, uint32_t(std::min(255, std::max(0, int(g.colors[1][3])))) }, KEEP }, 0 }, keep = { REPLACE, { KEEP, KEEP, KEEP }, 0 };
+        put(less, { MODULATE, { texture, { CONST, 0, keeps }, KEEP }, 0 }, clear), put(less, { MODULATE, { { PREV, 1, 0 }, { PREV, 2, 0 }, KEEP }, 0 }, keep);
+        put(more, { MODULATE, { texture, { CONST, 0, adds }, KEEP }, 0 }, clear), put(more, { MODULATE, { KEEP, { PREV, 2, 0 }, KEEP }, 0 }, keep);
+        less.from = 0, less.to = 3, more.from = more.to = 1;
+        // A dot counts by its alpha in the game too, so it's the same if that's compared
+        to[0] = { 2, less }, to[1] = { 2, more };
+        return 2;
+    }
+    int layers(const Gx &g, Layer *to) {
+        static const uint32_t water[5] = { 0xC82E8F, 0x088FFF, 0x18F08F, 0x08F806, 0x08FE10 }, thick[5] = { 0xC8BFF0, 0x089FF0, 0x088370, 0x08F070, 0x087FF0 },
+                              thin[5] = { 0xCAF670, 0x089FF0, 0x088370, 0x08F070, 0x081FB0 };
+        if ((g.bp[0] >> 10 & 15) != 4) return 0;
+        bool isThick = true, isThin = true;
+        for (int s = 0; s < 5; s++) {
+            const uint32_t ae = g.bp[0xC1 + s * 2] & 0xFFFFF0;
+            if ((g.bp[0xC0 + s * 2] & 0xFFFFFF) != water[s]) return 0;
+            isThick &= ae == thick[s], isThin &= ae == thin[s];
+        }
+        const auto orderOf = [&](int s) { return g.bp[0x28 + s / 2] >> (s & 1 ? 12 : 0) & 0x3FF; };
+        for (int s = 0; s < 4; s++) if (!(orderOf(s) & 64)) return 0;
+        if ((!isThick && !isThin) || orderOf(0) >> 7) return 0;
+        const auto constant = [&](int s, bool alpha) -> uint32_t {
+            const int sel = g.bp[0xF6 + s / 2] >> ((s & 1 ? 14 : 4) + (alpha ? 5 : 0)) & 31;
+            const auto one = [&](int k) -> uint32_t {
+                return std::min(255, std::max(0, sel < 8 ? (8 - sel) * 255 / 8 : sel < 16 ? (k < 3 && sel >= 12 ? g.constants[sel - 12][k] : 0) : g.constants[sel & 3][(sel - 16) / 4]));
+            };
+            return alpha ? one(3) : one(0) << 16 | one(1) << 8 | one(2);
+        };
+        const auto reg = [&](int k) { return uint32_t(std::min(255, std::max(0, int(g.colors[1][k])))); };
+        Drawn::State plain = {};
+        trouble = nullptr;
+        if (!compare(g, plain)) return 0;
+        // Only as the game does it: mixed by its alpha, seen whatever that is, without changing depth or alpha
+        if (!plain.blends || plain.from != 6 || plain.to != 7 || plain.alpha != 1 || plain.writes != 1) return 0;
+        const Part keep = { REPLACE, { KEEP, KEEP, KEEP }, 0 };
+        const Term first = { TEX0, 0, 0 }, second = { TEX0 + 1, 0, 0 }, third = { TEX0 + 2, 0, 0 }, light = { RAS, 0, 0 };
+        const Part half = { INTERPOLATE, { first, second, { CONST, 0, constant(2, true) } }, 0 }, less = { MODULATE, { KEEP, third, KEEP }, 0 };
+        // The water
+        Mix mix;
+        mix.count = 0, mix.white = 0xFFFFFF, mix.trouble = nullptr, mix.gentle = false;
+        mix.all(Term{ CONST, 0, reg(0) << 16 | reg(1) << 8 | reg(2) }, Term{ CONST, 0, constant(0, false) }, first, Term{ CONST, 0, 0 });
+        if (mix.trouble || mix.count > 6) return 0;
+        Drawn::State base = plain, bright = plain;
+        for (int i = 0; i < mix.count; i++) put(base, mix.parts[i], i ? keep : Part{ REPLACE, { light, KEEP, KEEP }, 0 });
+        // What's bright in it: the second and third twice, and the fifth step's color by their alphas, all less where the fourth is
+        put(bright, { MODULATE, { first, second, KEEP }, 1 }, half);
+        put(bright, less, less);
+        put(bright, { MULTIPLY_ADD, { { CONST, 0, constant(4, false) }, { PREV, 2, 0 }, KEEP }, 0 }, { REPLACE, { light, KEEP, KEEP }, 0 });
+        bright.to = 1;
+        int n = 0;
+        if ((spoils = isThin)) {
+            Drawn::State some = plain, more = plain;
+            some.writes = more.writes = 4, some.blends = 0, more.from = more.to = 1;
+            put(some, keep, { MODULATE, { light, first, KEEP }, 0 });
+            put(some, keep, { SUBTRACT, { KEEP, { CONST, 0, 128 }, KEEP }, 0 });
+            put(more, keep, half);
+            put(more, keep, less);
+            to[n++] = { 1, some }, to[n++] = { 14, more };
+            base.from = bright.from = 8, base.to = 9; // By the picture's alpha
+        }
+        to[n++] = { 1, base }, to[n++] = { 14, bright };
+        return n;
+    }
+
 private:
+    static void put(Drawn::State &o, const Part &c, const Part &a) {
+        Drawn::Step &s = o.step[o.steps++];
+        const Part *p[2] = { &c, &a };
+        for (int k = 0; k < 2; k++) {
+            s.functions[k] = p[k]->function, s.scales[k] = p[k]->scale;
+            for (int i = 0; i < 3; i++) {
+                const Term &t = p[k]->t[i];
+                s.sources[k] |= t.source << i * 4;
+                s.operands |= uint32_t(k ? t.operand & 1 : t.operand) << (k * 12 + i * 4); // For alpha it only counts that and one minus it
+                if (t.fixed()) s.color |= k ? (t.c & 255) << 24 : (t.c >> 16 & 255) | (t.c & 0xFF00) | (t.c & 255) << 16;
+            }
+        }
+    }
     static constexpr const char *TOO_MANY = "more than six steps";
     bool mix(const Gx &g, const int *unitOf, Drawn::State &o, bool gentle) {
         o = {};
@@ -127,17 +238,7 @@ private:
         const int stages = (g.bp[0] >> 10 & 15) + 1;
         const auto fill = [&](const Part &c, const Part &a) {
             if (o.steps == 6) return void(trouble = TOO_MANY);
-            Drawn::Step &s = o.step[o.steps++];
-            const Part *p[2] = { &c, &a };
-            for (int k = 0; k < 2; k++) {
-                s.functions[k] = p[k]->function, s.scales[k] = p[k]->scale;
-                for (int i = 0; i < 3; i++) {
-                    const Term &t = p[k]->t[i];
-                    s.sources[k] |= t.source << i * 4;
-                    s.operands |= uint32_t(k ? t.operand & 1 : t.operand) << (k * 12 + i * 4); // For alpha it only counts that and one minus it
-                    if (t.fixed()) s.color |= k ? (t.c & 255) << 24 : (t.c >> 16 & 255) | (t.c & 0xFF00) | (t.c & 255) << 16;
-                }
-            }
+            put(o, c, a);
         };
         const uint32_t test = g.bp[0xF3];
         int colors[4][4]; // The chip's own, which steps may change
@@ -219,12 +320,17 @@ private:
                 const uint32_t e = k ? ae : ce;
                 Mix &m = k ? a : c;
                 if ((e >> 16 & 3) == 3) continue; // There it says what's compared
-                if ((e >> 20 & 3) == 3) return trouble = "a halving step", false;
-                m.parts[m.count - 1].scale = e >> 20 & 3;
+                if ((e >> 20 & 3) == 3) m.add(MODULATE, KEEP, { CONST, 0, m.white & 0x808080 });
+                else m.parts[m.count - 1].scale = e >> 20 & 3;
             }
-            if (ce >> 22 || ae >> 22) {
+            const auto fixedOne = [](const Mix &m) { return m.count == 1 && m.parts[0].function == REPLACE && !m.parts[0].scale && m.parts[0].t[0].source == CONST; };
+            if (ce >> 22 && !(ae >> 22) && fixedOne(c) && !fixedOne(a) && !passes) { // Only the color is, and it's the same for every dot. The alpha goes on as usual
+                for (int k = 0; k < 3; k++) colors[ce >> 22][k] = c.parts[0].t[0].c >> (16 - k * 8) & 255;
+                c.parts[0].t[0] = first ? Term{ CONST, 0, reg(0, 0) << 16 | reg(0, 1) << 8 | reg(0, 2) } : KEEP;
+            }
+            else if (ce >> 22 || ae >> 22) {
                 // Its result is for a later step. Here that only works if it's the same for every dot
-                const auto same = [](const Mix &m) { return m.count == 1 && m.parts[0].function == REPLACE && !m.parts[0].scale && m.parts[0].t[0].source == CONST; };
+                const auto &same = fixedOne;
                 const auto idle = [&](const Mix &m, uint32_t to) { return !to && !first && m.count == 1 && m.parts[0].function == REPLACE && !m.parts[0].scale && m.parts[0].t[0].source == PREV && !m.parts[0].t[0].operand; };
                 const int to = ce >> 22, toAlpha = ae >> 22;
                 if ((!same(c) && !idle(c, to)) || (!same(a) && !idle(a, toAlpha)) || passes) return trouble = "a step that's kept for later", false;
@@ -247,7 +353,10 @@ private:
             first = false;
         }
         if (trouble) return false;
-
+        return compare(g, o);
+    }
+    bool compare(const Gx &g, Drawn::State &o) {
+        const uint32_t test = g.bp[0xF3];
         // Comparing and blending. The 3DS counts: never, always, equal, not equal, less, less or equal, greater, greater or equal
         static const uint8_t compares[8] = { 0, 4, 2, 5, 6, 3, 7, 1 };
         const uint32_t z = g.bp[0x40], b = g.bp[0x41];

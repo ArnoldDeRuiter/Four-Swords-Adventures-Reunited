@@ -12,7 +12,7 @@ void refreshGbas(); // Shows the GBA screens in use without a new picture of the
 void showMessage(const char *first, const char *second, int seconds, int player = -1); // On the TV for a while. Players from 0
 
 // The options menu, over the picture on both screens
-const int MENU_LINES = 7;
+const int MENU_LINES = 8;
 struct MenuLine {
     const char *name, *value;
     int level, most; // Shown as a bar if there's no value
@@ -26,7 +26,8 @@ void refreshMenu(); // Draws it over the last picture, unless the chip is still 
 void saveGbaScreens(const char *path);
 
 extern bool showSpeed; // Pictures a second, in the corner
-extern bool gamepadIsFirst; // Player 1 plays with the GamePad, so it shows their GBA
+extern bool gamepadIsFirst; // Player 1 plays with the GamePad, by choice or as what they chose isn't there. Then their GBA isn't on the TV
+extern bool gamepadShowsGame; // It shows the game instead of player 1's GBA. If they play with it, the GBA comes while it's in use, for playing without a TV
 extern uint32_t playersThere; // Who has a controller, a bit each. The others' GBA screens are only shown while they're in use
 extern uint32_t playersOn3ds; // Their GBA is on their own 3DS, so not on the TV
 extern bool padOnTv; // For tests, as an emulator shows only the TV: the GamePad's picture in a corner

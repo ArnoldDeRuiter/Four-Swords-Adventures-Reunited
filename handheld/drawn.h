@@ -3,10 +3,13 @@
 // in it or was confirmed before, so one that gets lost does no harm. The game's textures and maps come once, squeezed, and stay on the 3DS under
 // a number. app/source/handhelds/drawn-maker.h makes all this. Nothing here needs a console
 #pragma once
+#include <algorithm>
 #include <cstdint>
+#include <cstdlib>
 #include <cstring>
 #include <vector>
 #include "squeeze.h"
+#include "drawn-rows.h"
 
 namespace Drawn {
 static const uint8_t DRAWN = 200, FORM = 6; // The latter goes up when the format changes, and what the 3DS doesn't know isn't drawn
@@ -43,7 +46,7 @@ struct State {
     uint8_t steps, depth, writes, blends, from, to, alpha, limit; // Depth and alpha: how it compares. Writes: 1 colors, 2 depth, 4 alpha
     Step step[6];
 };
-enum : uint8_t { FIRST = 1, SECOND = 2, ONE_COLOR = 4, ONE_DEPTH = 8, WINDOW = 16, TRIANGLES = 32, WIDE = 64, MESH = 128 }; // What a draw has
+enum : uint8_t { FIRST = 1, SECOND = 2, ONE_COLOR = 4, ONE_DEPTH = 8, WINDOW = 16, TRIANGLES = 32, WIDE = 64, MESH = 128, BENT = ONE_DEPTH, ROW = MESH | WIDE }; // What a draw has. Bent: a mesh that follows the ground's waves. Row: many small things (drawn-rows.h)
 static const uint16_t THIRD = 256; // In the same row, but only sent if there's a second
 struct Corner { float x, y, z, u, v, u2, v2, u3, v3; uint8_t color[4]; }; // x and y from -1 to 1 and upwards, z from -1 (near) to 0
 struct Dot { // Of a mesh; each kind of number has a scale of its own. Everything is at a multiple of 4 bytes, for the 3DS's graphics chip
@@ -59,11 +62,62 @@ struct Draw {
     float place[3][4], coords[2][2][7]; // For meshes: the matrix, and for each coordinate what u, v and 1, and x, y, z and unused bring
     float tint[4];
 };
+// All of the game's ground hangs on one net of points, 8 of the game's dots apart. A hammer's blow sends a wave through it, which moves the points and makes
+// them lighter or darker. The meshes stay as they are, and a drawing says where each point is instead, if any isn't in its usual place
+struct Ground {
+    static const int ACROSS = 65, POINTS = ACROSS * ACROSS;
+    enum { UP = 1, ASIDE = 2, LIGHT = 4 };
+    int16_t moved[3][POINTS] = {}; // In eighths of the game's dots
+    int8_t light[POINTS] = {}; // How much more than the usual 128
+    int most[3] = {}; // The largest of each
+    int left = 0, top = 0, wide = 0, high = 0; // Outside of this nothing is moved
+    template <typename Each> void each(Each run) { for (int y = top; y < top + high; y++) for (int x = left; x < left + wide; x++) run(y * ACROSS + x, x > left, y > top); }
+    void clear() {
+        each([&](int i, bool, bool) { moved[0][i] = moved[1][i] = moved[2][i] = light[i] = 0; });
+        most[0] = most[1] = most[2] = wide = high = 0;
+    }
+    // Waves are smooth, so each point is close to what its neighbours before it say
+    template <typename T> static int guess(const T *of, int i, bool x, bool y) { return x && y ? of[i - 1] + of[i - ACROSS] - of[i - ACROSS - 1] : x ? of[i - 1] : y ? of[i - ACROSS] : 0; }
+    void write(Out &o) {
+        const int what = (most[2] ? UP : 0) | (most[0] || most[1] ? ASIDE : 0) | LIGHT;
+        for (int v : { left, top, wide, high, what }) o.one(v);
+        for (int k : { 2, 0, 1 }) {
+            if (!(what & (k == 2 ? UP : ASIDE))) continue;
+            for (int part : { 8, 0 }) each([&](int i, bool x, bool y) { const int d = moved[k][i] - guess(moved[k], i, x, y); o.one((d < 0 ? ~d * 2 + 1 : d * 2) >> part); });
+        }
+        each([&](int i, bool x, bool y) { o.one(light[i] - guess(light, i, x, y)); });
+    }
+    void read(In &d) {
+        clear();
+        left = d.one(), top = d.one(), wide = d.one(), high = d.one();
+        const int what = d.one();
+        if (left + wide > ACROSS || top + high > ACROSS) d.bad = true;
+        if (d.bad) return void(wide = high = 0);
+        const int count = wide * high;
+        for (int k : { 2, 0, 1 }) {
+            if (!(what & (k == 2 ? UP : ASIDE))) continue;
+            const uint8_t *p = d.bytes(count * 2);
+            if (!p) return clear();
+            each([&](int i, bool x, bool y) {
+                const int v = p[0] << 8 | p[count];
+                p++;
+                moved[k][i] = guess(moved[k], i, x, y) + (v & 1 ? ~(v >> 1) : v >> 1);
+                most[k] = std::max<int>(most[k], abs(moved[k][i]));
+            });
+        }
+        const uint8_t *p = d.bytes(count);
+        if (!p) return clear();
+        each([&](int i, bool x, bool y) { light[i] = *p++ + guess(light, i, x, y); });
+    }
+};
+
 static const int IN_USE = (TEXTURES + MESHES + 7) / 8; // Bytes that say which places are in use, the textures' first
 enum { TEXTURE_CHUNK, MESH_CHUNK, TIGHT = 128 }; // Tight: it has fewer bits, too (Squeeze::tighten), after its size without that
 
 // What a mesh begins with. Then come its numbers, each kind for itself, as the difference to the same corner of the four before, high bytes first
 struct MeshHead { bool triangles; uint32_t count; int8_t shifts[7]; };
+static const uint32_t FAR_BACK = 1u << 31; // With the size of a drawing: how it was squeezed (Squeeze::HALF). Only for apps that know waves, which are as new
+static const uint32_t WITH_ROWS = 1u << 30; // After it come its sprites, and in the last 4 bytes how many bytes those have
 static const int BUFFER = 13; // A step's source: what the second step made, from the fourth on
 static const int MESH_HEAD = 12;
 
@@ -92,7 +146,7 @@ public:
         while (chunks-- && !in.bad) chunk(in, sink);
         if (!drawing || in.bad) return broken += in.bad, false;
         // Also if it isn't drawn: the next ones may be made from it
-        const uint32_t whole = in.four(), loose = in.four(), packed = in.four();
+        const uint32_t whole = in.four(), how = in.four(), loose = how & ~(FAR_BACK | WITH_ROWS), packed = in.four();
         const int id = in.two(), base = in.two();
         const uint8_t *from = in.bytes(packed);
         if (!from || whole > 1 << 20 || loose > 1 << 20) return broken++, false;
@@ -104,8 +158,18 @@ public:
         Body &body = bodies[id % BODIES];
         const Body *const before = base ? &bodies[base % BODIES] : nullptr;
         if (before && (before->id != base || before == &body)) return broken++, false;
-        body.id = id, body.is.resize(whole);
-        if (!Squeeze::undo(before ? before->is.data() : nullptr, before ? before->is.size() : 0, from, loose, body.is.data(), whole, true)) return body.id = 0, broken++, false;
+        body.id = id, body.is.resize(whole), body.sprites.clear();
+        uint32_t drawn = loose;
+        if (how & WITH_ROWS) {
+            static const Sprites none;
+            if (loose < 4) return body.id = 0, broken++, false;
+            In last = { from + loose - 4, from + loose };
+            const uint32_t rows = last.four();
+            if (rows > loose - 4 || !readSprites(before ? before->sprites : none, from + loose - 4 - rows, rows, body.sprites)) return body.id = 0, broken++, false;
+            drawn -= 4 + rows;
+        }
+        sprites = &body.sprites, sprite = 0;
+        if (!Squeeze::undo(before ? before->is.data() : nullptr, before ? before->is.size() : 0, from, drawn, body.is.data(), whole, true, how & FAR_BACK)) return body.id = 0, broken++, false;
         if (!draws) return false;
         In d = { body.is.data(), body.is.data() + whole };
         const int states = d.two(), count = d.two();
@@ -113,15 +177,21 @@ public:
         sink.begin(clear >> 24, clear >> 16 & 255, clear >> 8 & 255, clear & 255);
         for (int i = 0; i < states && !d.bad; i++) sink.state(i, readState(d));
         bool lacks = false;
+        bends = false;
         for (int i = 0; i < count && !d.bad; i++) lacks |= !draw(d, states, sink);
+        if (bends && !d.bad) ground.read(d), sink.bend(ground);
         missing += lacks, broken += d.bad;
         return !d.bad;
     }
 
 private:
     struct Kept { std::vector<uint8_t> raw, packed; uint32_t got = 0; int id = -1, base = -1; bool there = false; } kept[TEXTURES + MESHES];
-    struct Body { std::vector<uint8_t> is; int id = 0; } bodies[BODIES]; // The last drawings, by their numbers. 0 is none
+    struct Body { std::vector<uint8_t> is; Sprites sprites; int id = 0; } bodies[BODIES]; // The last drawings, by their numbers. 0 is none
     std::vector<uint8_t> room;
+    const Sprites *sprites = nullptr; // Of the drawing that's being read, and the next one
+    uint32_t sprite = 0;
+    Ground ground;
+    bool bends = false;
 
     template <typename Sink> void chunk(In &in, Sink &sink) {
         const int how = in.one(), kind = how & 127, slot = in.one(), base = in.one(), id = in.two();
@@ -199,6 +269,30 @@ private:
         }
         return true;
     }
+    template <typename Sink> bool row(In &d, Draw &o, bool there, Sink &sink) {
+        float at[4][2];
+        uint8_t color[3];
+        for (auto &c : at) for (float &f : c) f = int16_t(d.two()) / 4096.0f;
+        for (uint8_t &b : color) b = d.one();
+        const uint32_t count = d.two();
+        if (d.bad || count > sprites->size() - sprite) return d.bad = true, false;
+        const Sprite *s = sprites->data() + sprite;
+        sprite += count, o.flags &= ~ROW, o.count = count * 4;
+        Corner *c = there ? sink.room_(o.count) : nullptr;
+        if (!c) return false;
+        static const float BY = 1.0f / Sprite::FINE;
+        for (uint32_t i = 0; i < count; i++, s++) {
+            const int32_t *const v = s->v;
+            const float x = v[0] * BY, y = v[1] * BY, x1 = v[2] * BY, y1 = v[3] * BY, x2 = v[4] * BY, y2 = v[5] * BY, z = (v[6] - 65536) / 65536.0f;
+            const float places[4][2] = { { x, y }, { x + x1, y + y1 }, { x + x2, y + y2 }, { x + x2 - x1, y + y2 - y1 } };
+            for (int k = 0; k < 4; k++, c++) {
+                c->x = places[k][0], c->y = places[k][1], c->z = z, c->u = at[k][0], c->v = at[k][1];
+                c->color[0] = color[0], c->color[1] = color[1], c->color[2] = color[2], c->color[3] = v[7];
+            }
+        }
+        sink.draw(o);
+        return true;
+    }
     template <typename Sink> bool draw(In &d, int states, Sink &sink) {
         Draw o = {};
         o.flags = d.one(), o.state = d.two();
@@ -211,8 +305,9 @@ private:
         }
         if (o.flags & WINDOW) for (uint16_t &w : o.window) w = d.two();
         if (o.state >= states) d.bad = true;
+        if ((o.flags & ROW) == ROW) return row(d, o, there, sink);
         if (o.flags & MESH) {
-            o.mesh = d.one();
+            o.mesh = d.one(), bends |= !!(o.flags & BENT);
             for (auto &row : o.place) for (float &f : row) f = d.real();
             for (auto &c : o.coords) for (auto &row : c) for (float &f : row) f = d.real();
             for (float &f : o.tint) f = d.real();
@@ -261,6 +356,20 @@ inline MeshHead meshHead(const uint8_t *raw, uint32_t size) {
     for (int i = 0; i < 7; i++) h.shifts[i] = raw[5 + i];
     if (size != MESH_HEAD + h.count * 18) h.count = 0;
     return h;
+}
+// Some of a mesh's corners, where the ground is now
+inline void bendDots(const Dot *from, int count, const MeshHead &h, const Ground &g, Dot *to) {
+    const int x = h.shifts[0] + 3, y = h.shifts[1] + 3; // From its numbers to points of the net, and from eighths
+    const auto by = [](int v, int shift) { return shift < 3 ? v >> (3 - shift) : v << (shift - 3); };
+    for (int i = 0; i < count; i++) {
+        Dot d = from[i];
+        const int at = (d.y >> y) * Ground::ACROSS + (d.x >> x);
+        if (at >= 0 && at < Ground::POINTS) {
+            d.x += by(g.moved[0][at], h.shifts[0]), d.y += by(g.moved[1][at], h.shifts[1]), d.z += by(g.moved[2][at], h.shifts[2]);
+            for (int k = 0; k < 3; k++) if (d.color[k] == 128) d.color[k] = 128 + g.light[at];
+        }
+        to[i] = d;
+    }
 }
 inline void meshDots(const uint8_t *raw, const MeshHead &h, Dot *to) {
     const uint8_t *p = raw + MESH_HEAD;

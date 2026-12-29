@@ -7,6 +7,7 @@
 #include <gx2/mem.h>
 #include <gx2/registers.h>
 #include "draw.h"
+#include "drawn-packer.h"
 #include "hash.h"
 #include "system.h"
 
@@ -42,7 +43,7 @@ static std::vector<std::pair<uint32_t, Cached *>> leaving; // To free once the c
 
 struct Checked {
     uint32_t frame;
-    uint64_t hash;
+    uint64_t hash, dots; // The latter without its colors
     uint32_t count, looked;
 };
 static std::map<uint64_t, Checked> checked; // By place, size and format
@@ -59,8 +60,11 @@ static int paletteBytes(const GxFront::Texture &t) { return t.format == 8 ? 32 :
     if (!changed) return;
     c.count = writeCount;
     c.looked = drawnFrames - (t.address >> 7 & 7); // Not all in the same frame
-    c.hash = hashOf(from, bytes, uint64_t(t.w | t.h << 10) << 32 | t.format << 4 | t.paletteFormat);
-    if (palette) c.hash = hashOf(palette, paletteBytes(t), c.hash);
+    const uint64_t before = c.hash, dots = hashOf(from, bytes, uint64_t(t.w | t.h << 10) << 32 | t.format << 4 | t.paletteFormat);
+    c.hash = palette ? hashOf(palette, paletteBytes(t), dots) : dots;
+    if (!before || c.dots != dots) textureChanged(from, bytes);
+    if (palette && c.hash != before) textureChanged(palette, paletteBytes(t));
+    c.dots = dots;
     drawStats.textureBytes += bytes;
 }
 

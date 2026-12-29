@@ -252,14 +252,12 @@ static bool pump_events() {
 #ifdef __WEBOS__
 #include <glob.h>
 #include <unistd.h>
+#include "webos_usb.h"
 // The disc is in a four-swords folder on a USB stick or in the TV's memory, or copied into the app's folder. webOS can hide a stick from an app.
 static std::string g_tv_disc;
-static void enter_game_folder(const char* program) {
-    std::string own = program;
-    own.resize(own.rfind('/') == std::string::npos ? 0 : own.rfind('/') + 1);
+static void find_disc(const std::string& own) {
     const std::string places[] = {"/tmp/usb/*/*/four-swords/*.*iso", "/tmp/usb/*/four-swords/*.*iso",
                                   "/media/internal/four-swords/*.*iso", "/media/developer/four-swords/*.*iso", own + "four-swords/*.*iso"};
-    std::string folder;
     for (const std::string& place : places) {
         glob_t found;
         if (glob(place.c_str(), 0, nullptr, &found) == 0 && found.gl_pathc) {
@@ -267,8 +265,14 @@ static void enter_game_folder(const char* program) {
             if (realpath(found.gl_pathv[0], full)) g_tv_disc = full;
         }
         globfree(&found);
-        if (!g_tv_disc.empty()) break;
+        if (!g_tv_disc.empty()) return;
     }
+}
+static void enter_game_folder(const char* program) {
+    std::string own = program, folder;
+    own.resize(own.rfind('/') == std::string::npos ? 0 : own.rfind('/') + 1);
+    find_disc(own);
+    if (g_tv_disc.empty() && webos_usb_bind()) find_disc(own);
     if (!g_tv_disc.empty()) {
         folder = g_tv_disc.substr(0, g_tv_disc.rfind('/'));
         setenv("FOUR_SWORDS_BIOS", (folder + "/gba_bios.bin").c_str(), 0);

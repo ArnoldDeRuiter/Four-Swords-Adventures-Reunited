@@ -28,7 +28,7 @@ It saves to `saves/fsa-save.gci` in the folder it's started in, in the same form
   someone goes into a cave or a house. A GameCube adapter works on the PC.
 - **Phones**: the first one that joins shows player 1's GBA, and that player's controller still works. The next ones are players without a
   controller. *Player 1 Uses* in the options changes that.
-- **Formations**: the right stick. On a phone, hold F and push a direction.
+- **Formations**: the right stick. On a phone, hold C and push a direction.
 - **Options**: Start and Select together, or F1.
 - **Keyboard**, for player 1: arrows, X is A, Z is B, Enter is Start, Backspace is Select, Q is L, W is R, and I, J, K and L are the formations.
   F11 is the full screen.

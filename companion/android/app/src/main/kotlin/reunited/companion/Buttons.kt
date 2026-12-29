@@ -17,7 +17,7 @@ object Buttons {
     const val DOWN = 128
     const val R = 256
     const val L = 512
-    const val FORMATION = 1 shl 16 // Only in this app: with it, the directions are the right stick's
+    const val FORMATION = 1 shl 16 // Only in this app, shown as C: with it, the directions are the right stick's, which was the GameCube's C-stick
     private const val STICK_RIGHT = 1 shl 24
     private const val STICK_LEFT = 1 shl 25
     private const val STICK_UP = 1 shl 26

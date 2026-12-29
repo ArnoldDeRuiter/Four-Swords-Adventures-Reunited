@@ -7,8 +7,10 @@ import android.graphics.Paint
 import android.graphics.Rect
 import android.graphics.RectF
 import android.graphics.Typeface
+import android.media.AudioAttributes
 import android.os.Build
 import android.os.SystemClock
+import android.os.VibrationAttributes
 import android.os.VibrationEffect
 import android.os.Vibrator
 import android.os.VibratorManager
@@ -41,6 +43,7 @@ class GameView(context: Context, private val askAddress: () -> Unit) : View(cont
     private val vibrator = if (Build.VERSION.SDK_INT >= 31) context.getSystemService(VibratorManager::class.java)?.defaultVibrator
         else @Suppress("DEPRECATION") (context.getSystemService(Context.VIBRATOR_SERVICE) as? Vibrator)
     private var shakes = false
+    private var alwaysShakes = kept.getBoolean("alwaysShakes", false) // Even if Android has vibration turned off for games
 
     private var touched = 0
     private var controller = 0 // Its buttons
@@ -104,7 +107,12 @@ class GameView(context: Context, private val askAddress: () -> Unit) : View(cont
     private fun shake(on: Boolean) {
         if (on == shakes) return
         shakes = on
-        if (on) vibrator?.vibrate(VibrationEffect.createOneShot(2000, VibrationEffect.DEFAULT_AMPLITUDE)) else vibrator?.cancel()
+        if (on) vibrate(2000) else vibrator?.cancel()
+    }
+    private fun vibrate(milliseconds: Long) { // Android only lets alarms through when games may not
+        val effect = VibrationEffect.createOneShot(milliseconds, VibrationEffect.DEFAULT_AMPLITUDE)
+        if (Build.VERSION.SDK_INT >= 33) vibrator?.vibrate(effect, VibrationAttributes.createForUsage(if (alwaysShakes) VibrationAttributes.USAGE_ALARM else VibrationAttributes.USAGE_MEDIA))
+        else @Suppress("DEPRECATION") vibrator?.vibrate(effect, AudioAttributes.Builder().setUsage(if (alwaysShakes) AudioAttributes.USAGE_ALARM else AudioAttributes.USAGE_GAME).build())
     }
 
     // --- What can be chosen for the screen ---
@@ -114,20 +122,25 @@ class GameView(context: Context, private val askAddress: () -> Unit) : View(cont
         if (withTv) resources.getString(if (fastTv) R.string.sixty else R.string.thirty) to { fastTv = !fastTv } else null,
         resources.getString(if (whole) R.string.even_dots else R.string.fill_screen) to { whole = !whole },
         resources.getString(if (smooth) R.string.smooth else R.string.sharp) to { smooth = !smooth },
+        resources.getString(if (alwaysShakes) R.string.shake_always else R.string.shake_as_phone) to { alwaysShakes = !alwaysShakes; vibrate(200) },
     )
     private fun choicePlace(i: Int): RectF {
         val unit = min(room.width(), room.height())
         val gap = unit * 0.02f
         val count = choices().size
         val all = RectF(if (shown.isEmpty) tvShown else shown).apply { if (withTv) union(tvShown) }
-        val w = min(unit * 0.3f, all.width() / count - gap)
-        val left = all.centerX() - (w * count + gap * (count - 1)) / 2 + i * (w + gap)
-        return RectF(left, all.bottom - unit * 0.14f, left + w, all.bottom - unit * 0.04f)
+        val across = if (all.width() / count < unit * 0.26f) 3 else count // In two rows where one gets too narrow
+        val row = i / across
+        val inRow = min(across, count - row * across)
+        val w = min(unit * 0.3f, all.width() / across - gap)
+        val left = all.centerX() - (w * inRow + gap * (inRow - 1)) / 2 + i % across * (w + gap)
+        val bottom = all.bottom - unit * 0.04f - ((count - 1) / across - row) * unit * 0.12f
+        return RectF(left, bottom - unit * 0.1f, left + w, bottom)
     }
     private fun choose(x: Float, y: Float) {
         if (choicesUntil != 0L) (choices().indices.firstOrNull { choicePlace(it).contains(x, y) })?.let { choices()[it].second() }
         Native.watch(withTv, fastTv)
-        kept.edit().putBoolean("whole", whole).putBoolean("smooth", smooth).putBoolean("tv", withTv).putBoolean("fastTv", fastTv).apply()
+        kept.edit().putBoolean("whole", whole).putBoolean("smooth", smooth).putBoolean("tv", withTv).putBoolean("fastTv", fastTv).putBoolean("alwaysShakes", alwaysShakes).apply()
         choicesUntil = SystemClock.uptimeMillis() + 4000
         arrange()
     }
@@ -279,13 +292,13 @@ class GameView(context: Context, private val askAddress: () -> Unit) : View(cont
         val small = size * 0.2f
         val wide = room.width() > room.height()
         val switchX = if (wide) left else (left + right) / 2
-        val switchY = middle + size * (if (wide) 0.64f else -0.3f)
-        switchPlace.set(switchX - size * 0.13f, switchY - size * 0.13f, switchX + size * 0.13f, switchY + size * 0.13f)
+        val switchY = middle + size * (if (wide) 0.6f else -0.3f)
+        switchPlace.set(switchX - size * 0.12f, switchY - small / 2, switchX + size * 0.12f, switchY + small / 2)
         buttons = listOf(
             round(Buttons.A, "A", right + size * 0.24f, middle - size * 0.12f),
             round(Buttons.B, "B", right - size * 0.24f, middle + size * 0.12f),
-            if (wide) flat(Buttons.FORMATION, "F", right - size * 0.24f, middle + size * 0.47f, size * 0.34f, small)
-            else flat(Buttons.FORMATION, "F", (left + right) / 2, middle + size * 0.3f, size * 0.24f, small),
+            if (wide) flat(Buttons.FORMATION, "C", right - size * 0.24f, middle + size * 0.47f, size * 0.34f, small)
+            else flat(Buttons.FORMATION, "C", (left + right) / 2, middle + size * 0.3f, size * 0.24f, small),
             flat(Buttons.L, "L", left, top + size * 0.05f + shoulder / 2, size * 0.86f, shoulder),
             flat(Buttons.R, "R", right, top + size * 0.05f + shoulder / 2, size * 0.86f, shoulder),
             flat(Buttons.SELECT, "SELECT", left, bottom - size * 0.08f - small / 2, size * 0.6f, small),
@@ -357,8 +370,8 @@ class GameView(context: Context, private val askAddress: () -> Unit) : View(cont
     }
     private fun drawSwitch(canvas: Canvas) { // Shows what one gets by touching it
         fill.color = 0xFF2E2E2E.toInt()
-        canvas.drawRoundRect(switchPlace, switchPlace.width() / 3, switchPlace.width() / 3, fill)
-        val inside = RectF(switchPlace).apply { inset(width() * 0.24f, height() * 0.24f) }
+        canvas.drawRoundRect(switchPlace, switchPlace.height() / 3, switchPlace.height() / 3, fill)
+        val inside = RectF(switchPlace).apply { inset((width() - height() * 0.6f) / 2, height() * 0.2f) }
         if (asStick) return drawPad(canvas, inside, 0xFFBBBBBB.toInt())
         fill.color = 0xFF6A6A6A.toInt()
         canvas.drawCircle(inside.centerX(), inside.centerY(), inside.width() / 2, fill)

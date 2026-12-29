@@ -8,6 +8,8 @@
     <string name="fill_screen">Fill screen</string>
     <string name="sharp">Sharp</string>
     <string name="smooth">Smooth</string>
+    <string name="shake_as_phone">Vibrate: auto</string>
+    <string name="shake_always">Vibrate: always</string>
     <string name="app_name">FSA Companion</string>
     <string name="searching">Looking for the game…</string>
     <string name="searching_more">Start it on the console, in the same network.</string>

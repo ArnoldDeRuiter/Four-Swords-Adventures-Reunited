@@ -23,11 +23,12 @@ the test console in `desk/`. The Wii U app doesn't know it, as that one speaks t
 Both have to be in the same network, and the PC's firewall has to let UDP port 45164 in. The app looks for the console by itself. Where the network
 doesn't allow that, enter its address. In Android's emulator the PC is `10.0.2.2`.
 
-If the phone doesn't shake when you're hit, turn on media vibration in Android's own settings, under Sound & vibration, Vibration & haptics.
+If the phone doesn't shake when you're hit, media vibration is off in Android's own settings. Turn it on there, or touch the picture and change
+"Vibrate: auto" to "Vibrate: always", which shakes the phone the way an alarm does.
 
 Touching the picture shows what can be chosen: the GBA alone or with the TV's picture and sound, 30 or 60 of those a second, the size and
-sharp or smooth dots. Held upright, both pictures are shown. Held sideways, the TV's is shown until something happens on the GBA. F with a direction
-chooses a formation, and Start with Select opens the game's options. The small button by the
+sharp or smooth dots. Held upright, both pictures are shown. Held sideways, the TV's is shown until something happens on the GBA. C with a direction
+chooses a formation, like the GameCube's C-stick, and Start with Select opens the game's options. The small button by the
 directional pad turns it into a stick: drag from it in any direction, as far as you like, and it follows your finger. The touch buttons disappear while a controller is used, and
 come back when the screen is touched. `make check` runs the tests.
 

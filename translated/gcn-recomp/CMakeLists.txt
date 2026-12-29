@@ -363,10 +363,13 @@ function(gcn_add_game)
       target_compile_definitions(game_recomp PUBLIC GCN_TRACE_CALLS)
     endif()
     # Guest memory at a fixed address, so the generated code adds a constant rather than
-    # loading a pointer at every access: see GCN_MEM in runtime/recomp.h. Android only so
-    # far, where a 64-bit process's address space has room low down.
-    if(ANDROID)
-      target_compile_definitions(game_recomp PUBLIC GCN_MEM_BASE=0x2000000000ull)
+    # loading a pointer at every access: see GCN_MEM in runtime/recomp.h. A 64-bit Android
+    # process has room low down; elsewhere GCN_MEM_BASE names a gigabyte known to be free.
+    if(ANDROID AND NOT GCN_MEM_BASE)
+      set(GCN_MEM_BASE 0x2000000000ull)
+    endif()
+    if(GCN_MEM_BASE)
+      target_compile_definitions(game_recomp PUBLIC GCN_MEM_BASE=${GCN_MEM_BASE})
     endif()
     if(MSVC)
       # Generated code is enormous and machine-written: keep the optimizer honest about

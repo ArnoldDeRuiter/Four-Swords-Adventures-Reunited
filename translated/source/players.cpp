@@ -21,6 +21,7 @@
 #include "game-hooks.h"
 #include "gbas.h"
 #include "menu.h"
+#include "screensaver.h"
 #include "tv.h"
 
 static const int DEVICES = lan::PLACES, SOURCES = 4 + DEVICES; // Controllers first, then devices
@@ -295,7 +296,10 @@ static void updatePlayers() {
         if (frame - p.at >= p.length) continue;
         scripted[p.player] |= p.keys, scriptedFormation[p.player] |= p.formation, all |= p.keys;
     }
-    for (Source &s : sources) all |= s.keys = withMenu(s.keys);
+    for (Source &s : sources) {
+        all |= s.keys = withMenu(s.keys);
+        if (s.keys || s.formation) someonePlays();
+    }
     const bool inMenu = updateMenu(all);
     if (!inMenu) updateSeats();
     held[0] = keyboard, formation[0] = keyboardFormation;
@@ -368,6 +372,7 @@ static const bool installed = [] {
         readChoices();
         applyChoices();
         startControls();
+        startScreensaver();
         const std::string address = ownAddress(), help = START_HELP + (address.empty() ? "" : ". Phone app: " + address);
         showMessage("Four Swords Adventures: Reunited", gbasPossible() ? help.c_str() : "gba_bios.bin is missing, so there are no GBAs", 12);
     };

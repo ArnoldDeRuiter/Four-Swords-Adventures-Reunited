@@ -4,3 +4,9 @@
 /gba/build-wiiu/
 /handheld/build/
 __pycache__/
+/companion/build/
+/companion/android/.gradle/
+/companion/android/build/
+/companion/android/app/build/
+/companion/android/app/.cxx/
+/companion/android/local.properties

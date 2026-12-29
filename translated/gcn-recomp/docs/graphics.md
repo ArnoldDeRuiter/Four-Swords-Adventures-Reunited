@@ -31,6 +31,10 @@ Four threads share a frame, besides the renderer's:
   gets the latest. Both are functions of what the guest did, so replays stay exact.
   `GCN_GX_TOKEN_EAGER=1` waits at every token as before; `GCN_GX_TOKEN_LAG=0` or `1`
   overrides the game. `GCN_STALLS=1` prints how long each thread waits on the others.
+  A draw-done stops every guest thread until the front end gets there, which starves a
+  loader when the renderer is slow: it moved a few hundred bytes a frame. A game can have
+  only the waiting thread sleep, as on the console (`gx::set_draw_done_sleeps`, or
+  `GCN_GX_DRAWDONE_SLEEPS=1`); unpaced runs and replays still stop them all.
 - **The front end** (`gx/fifo.cpp`) runs `gx::process` on the queue: register loads,
   vertex decoding, pixel-state snapshots, textures. Vertex arrays and textures are read when
   it reaches the draw, as the hardware reads them.

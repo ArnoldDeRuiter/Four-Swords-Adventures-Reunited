@@ -12,6 +12,7 @@
 #include <unistd.h>
 #include <vector>
 #include "../gcn-recomp/runtime/frontend.h"
+#include "../gcn-recomp/runtime/gx/gx.h"
 #include "../gcn-recomp/runtime/input_map.h"
 #include "../gcn-recomp/runtime/input_script.h"
 #include "card.h"
@@ -373,6 +374,7 @@ static const bool installed = [] {
         applyChoices();
         startControls();
         startScreensaver();
+        gx::set_draw_done_sleeps(true); // Or loading all but stops while the graphics chip is behind
         const std::string address = ownAddress(), help = START_HELP + (address.empty() ? "" : ". Phone app: " + address);
         showMessage("Four Swords Adventures: Reunited", gbasPossible() ? help.c_str() : "gba_bios.bin is missing, so there are no GBAs", 12);
     };

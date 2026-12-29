@@ -96,5 +96,8 @@ These go in front of the command, or into `options.txt`:
 | `FOUR_SWORDS_STAGE=2600:1:1` | Goes to level 1-1 at that frame, `FOUR_SWORDS_ROOM=1:1` to one of its rooms |
 | `FOUR_SWORDS_PLACE=2@3300:448:352` | Puts player 2 somewhere in the room, `FOUR_SWORDS_HURT=2@3400` hurts them |
 | `FOUR_SWORDS_TV=folder` | Saves what's on the screen, every `FOUR_SWORDS_TV_EVERY` frames |
+| `FOUR_SWORDS_TV_FROM=2600` | Only from that frame of the game on, also for the two below |
+| `FOUR_SWORDS_WHITE=x:y:width:height` | Logs how many white dots are there in every picture, to catch flickering text |
+| `FOUR_SWORDS_SLOW=18` | Makes each picture take that many milliseconds longer, like a slower machine |
 | `FOUR_SWORDS_MAPS=check` | Compares our maps with the game's own, byte for byte |
 | `SDL_AUDIODRIVER=dummy` | Plays without a sound device, and `GCN_WAV=file` records it |

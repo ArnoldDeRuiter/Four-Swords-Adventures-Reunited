@@ -2,6 +2,7 @@
 #include <algorithm>
 #include "../runtime.h"
 #include "../platform.h"
+#include "../input_log.h"
 #include "gx.h"
 #include "render.h"
 #include "render_gl.h"
@@ -361,12 +362,33 @@ static bool token_eager() {
     return on;
 }
 
+static bool g_done_sleeps;
+void gx::set_draw_done_sleeps(bool on) { g_done_sleeps = on; }
+static bool done_sleeps() {
+    static const char* const env = getenv("GCN_GX_DRAWDONE_SLEEPS");
+    return (env ? atoi(env) != 0 : g_done_sleeps) && clock_is_virtual() && clock_scale() > 0 && !input_replay_active();
+}
+// Raises the finish once the front end has processed the first `at` bytes, looking again every quarter of a millisecond.
+static void finish_when_reached(uint64_t at) {
+    bool reached;
+    {
+        std::lock_guard<std::mutex> lk(g_fe_mutex);
+        reached = g_fe_done >= at;
+    }
+    if (reached) pe_signal_finish();
+    else event_schedule_in(TB_FREQ / 4000, [at] { finish_when_reached(at); });
+}
+
 static void skim_sync(gx::SkimSync kind, uint32_t value, std::vector<uint8_t>&) {
     switch (kind) {
     case gx::SkimSync::Token:
     case gx::SkimSync::TokenInt:
     case gx::SkimSync::Finish:
         fe_submit();
+        if (kind == gx::SkimSync::Finish && done_sleeps()) {
+            finish_when_reached(g_fe_handed);
+            break;
+        }
         if (kind == gx::SkimSync::Finish || token_eager()) fe_wait_idle();
         else g_token_at = g_fe_handed;
         if (kind != gx::SkimSync::Finish) {

@@ -7,6 +7,7 @@
 #include <cstdlib>
 #include <cstring>
 #include <string>
+#include <thread>
 #include <vector>
 #include "../gcn-recomp/runtime/gx/gl.h"
 #include "gbas.h"
@@ -439,7 +440,20 @@ static void save() {
     // For tests: FOUR_SWORDS_TV=folder keeps the whole picture once a second, or every FOUR_SWORDS_TV_EVERY of them
     static const char *const folder = getenv("FOUR_SWORDS_TV"), *const often = getenv("FOUR_SWORDS_TV_EVERY");
     static uint32_t count = 0;
-    if (!folder || ++count % (often ? atoi(often) : 60)) return;
+    static const uint32_t from = getenv("FOUR_SWORDS_TV_FROM") ? atoi(getenv("FOUR_SWORDS_TV_FROM")) : 0; // The game's frame it begins at
+    // FOUR_SWORDS_WHITE=x:y:width:height logs how many white dots are there in every picture, and FOUR_SWORDS_SLOW=ms makes each take longer
+    static const char *const white = getenv("FOUR_SWORDS_WHITE"), *const slow = getenv("FOUR_SWORDS_SLOW");
+    static int place[4] = {};
+    static const bool watched = white && sscanf(white, "%d:%d:%d:%d", &place[0], &place[1], &place[2], &place[3]) == 4;
+    if (slow && gameFrames >= from) std::this_thread::sleep_for(std::chrono::milliseconds(atoi(slow)));
+    if (watched && gameFrames >= from) {
+        std::vector<uint8_t> dots(place[2] * place[3] * 4);
+        glReadPixels(place[0], screen.height - place[1] - place[3], place[2], place[3], GL_RGBA, GL_UNSIGNED_BYTE, dots.data());
+        int found = 0;
+        for (size_t i = 0; i < dots.size(); i += 4) found += std::min({ dots[i], dots[i + 1], dots[i + 2] }) > 240;
+        fprintf(stderr, "[white] frame %u: %d\n", gameFrames.load(), found);
+    }
+    if (!folder || gameFrames < from || ++count % (often ? atoi(often) : 60)) return;
     std::vector<uint8_t> dots(screen.width * screen.height * 4);
     glPixelStorei(GL_PACK_ALIGNMENT, 1);
     glReadPixels(0, 0, screen.width, screen.height, GL_RGBA, GL_UNSIGNED_BYTE, dots.data());

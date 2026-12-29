@@ -2,7 +2,7 @@
 
 *The Legend of Zelda: Four Swords Adventures* on the GameCube is hard to play: you need four people, four Game Boy Advances and four link cables. It was hard enough to do 15-20 years ago. This gets it running on a Wii U with none of that.
 
-**This fork also runs it on a PC, a Switch and a Switch 2, with an Android phone or a second Switch as your GBA.** [All about that is below](#pc-switch-and-android).
+**It also runs on a PC, a Switch and a Switch 2, with an Android phone or a second Switch as your GBA.** [All about that is below](#pc-switch-and-android).
 
 ![Four players in Shadow Battle](docs/pictures/shadow-battle.jpg)
 
@@ -46,7 +46,7 @@ For the Wii U you need:
 
 None of those are included here, and you shouldn't ask for them.
 
-To play on a Wii U, download `four-swords-setup.html` from the [original project's latest release](https://github.com/PiersonMD/Four-Swords-Adventures-Reunited/releases/latest) and open it in a browser. The
+To play on a Wii U, download `four-swords-setup.html` from the [latest release](../../releases/latest) and open it in a browser. The
 [player's guide](docs/playing.md) has the setup steps.
 
 This method has only been tested on my own Wii U, and with Firefox and Brave so please let me know if there is any trouble. This was also done with Linux Mint 27, but I doubt the OS would matter.

@@ -31,6 +31,7 @@ public:
 
     Status status() const { return status_; }
     int player() const { return player_; } // From 0, or -1
+    bool shakes() const { return lan::microseconds() - shookAt < 150000; } // Said again every 33 ms while it goes on
     void hold(uint32_t buttons) { held = buttons & (0xF00003FF | 0x0F000000); } // As a 3DS has them: see KEYS in link.h
 
     uint32_t picture(uint32_t *to, int row, uint32_t seen) { // Copies it if it isn't the one that was seen, and returns its number. Red is the lowest byte
@@ -53,7 +54,7 @@ private:
     std::atomic<bool> stopping{ true };
     std::atomic<Status> status_{ SEARCHING };
     std::atomic<int> player_{ -1 };
-    std::atomic<uint32_t> held{ 0 };
+    std::atomic<uint32_t> held{ 0 }, shookAt{ lan::microseconds() - 1000000 };
 
     ScreenReceiver screen;
     uint32_t dots[WIDTH * HEIGHT] = {}, whole[WIDTH * HEIGHT] = {}; // While it comes in, and the last one that was complete
@@ -102,7 +103,10 @@ private:
                     std::lock_guard<std::mutex> guard(soundLock);
                     sound.read(data, size, played);
                 }
-                else if (data[0] == SEAT && size >= int(sizeof(Seat))) player_ = std::min<int>(data[1], lan::PLACES) - 1;
+                else if (data[0] == SEAT && size >= int(sizeof(Seat))) {
+                    player_ = std::min<int>(data[1], lan::PLACES) - 1;
+                    shookAt = lan::microseconds() - (data[3] ? 0 : 1000000);
+                }
             });
             const uint32_t now = lan::microseconds();
             if (changed && now - since > 100000) show(), changed = false; // The end of it doesn't come

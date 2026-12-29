@@ -11,7 +11,7 @@ enum : uint8_t { STATE = 4, SEAT = 7 }; // A packet's first byte. 5 and 6 are in
 
 static const uint8_t VERSION = 1; // Goes up when both apps have to be new. The 3DS says so if it isn't the same
 struct Seat { // Twice a second, from the game
-    uint8_t type, player, version, unused; // The player from 1, or 0 if there's no place
+    uint8_t type, player, version, shakes; // The player from 1, or 0 if there's no place. Only companion/ can make a device shake
 };
 // Among the buttons: it can play sound, it shows the TV's picture (tv.h) too, it wants 60 of those a second instead of 30, and the TV's
 // sound (music.h)

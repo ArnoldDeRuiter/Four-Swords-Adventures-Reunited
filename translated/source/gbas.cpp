@@ -2,7 +2,7 @@
 // asks one something, that GBA is brought exactly up to the clock, so it answers the same however the threads take turns
 //
 //   FOUR_SWORDS_BIOS       the GBA's BIOS. ../private/bios/gba_bios.bin without it
-//   FOUR_SWORDS_GBAS=15    which are always plugged in, a bit each. Without it, a GBA is there once a device joins
+//   FOUR_SWORDS_GBAS=15    which are plugged in, a bit each. Without it, everyone with a controller or a device has one
 //   FOUR_SWORDS_THREADS=0  runs them all on the game's thread, to compare
 //   FOUR_SWORDS_SHOTS=dir  saves each GBA's screen there once a second
 #include <atomic>
@@ -15,11 +15,10 @@
 #include <string>
 #include <thread>
 #include "../../app/source/gba-link/key.h"
-#include "../../companion/host.h"
 #include "../../gba/src/core.h"
-#include "../gcn-recomp/runtime/hw/pad.h"
 #include "../gcn-recomp/runtime/platform.h"
 #include "../gcn-recomp/runtime/runtime.h"
+#include "gbas.h"
 
 extern PadState g_pads[4]; // What the frontend read last
 
@@ -28,7 +27,48 @@ static const uint64_t TV_FRAME = 675675; // The game's clock: 40.5 MHz, at 59.94
 static const int PARTS = 64; // A thread is woken for at least this part of a frame. The game's thread does what's less
 static const uint32_t GBA_BLOCK = 0x804B9BA0, GBA_SIZE = 0x100, START_SENDING = 0x80075D94; // __GBA and __GBAX01, in the US release
 
-static CompanionHost host;
+CompanionHost devices;
+GbaScreen gbaScreens[4];
+std::atomic<uint32_t> gbaKeysHeld[4], gbasWanted{ 0 };
+std::atomic<int> gbaVolume{ 10 };
+
+// A GBA's tune on its way to the TV: a short one when its own screen comes on
+class Speaker {
+public:
+    void add(int sample) { // From the GBA's thread
+        silent = sample ? 0 : std::min(silent + 1, LONG);
+        if (silent == LONG || in - out == SIZE) return;
+        samples[in % SIZE] = sample;
+        in++;
+    }
+    void mix(int16_t *to, int frames, int volume) { // From the sound's
+        if (!playing && in - out < AHEAD) return;
+        playing = true;
+        for (int i = 0; i < frames; i++) {
+            for (at += RATE / 48000; at >= 1; at--) {
+                if (in == out) return void(playing = false);
+                before = after, after = samples[out % SIZE];
+                out++;
+            }
+            const int add = (before + (after - before) * at) * 24 * volume / 10; // Quieter among the game's own sounds
+            for (int k = 0; k < 2; k++) to[i * 2 + k] = std::clamp(to[i * 2 + k] + add, -32768, 32767);
+        }
+    }
+
+private:
+    static const int SIZE = 8192, AHEAD = 1400, LONG = 11000;
+    static constexpr double RATE = 280896 / 512.0 * 60000 / 1001; // Samples in a second at the TV's speed
+    int16_t samples[SIZE];
+    std::atomic<uint32_t> in{ 0 }, out{ 0 };
+    int silent = LONG;
+    bool playing = false;
+    double at = 0;
+    int before = 0, after = 0;
+};
+static Speaker speakers[4];
+void mixGbas(int16_t *out, int frames) {
+    for (Speaker &s : speakers) s.mix(out, frames, gbaVolume);
+}
 
 class Gba {
 public:
@@ -60,7 +100,7 @@ public:
 private:
     int port = 0, intoFrame = 0;
     uint64_t begun = 0, cycles = 0, allowed = 0;
-    uint32_t frames = 0;
+    uint32_t frames = 0, saved = 0;
     std::atomic<uint32_t> held{ 0 };
     std::unique_ptr<Core> core;
     std::mutex running, wakeLock; // For the GBA itself, and for how far it may go
@@ -89,7 +129,12 @@ private:
     void runTo(uint64_t until) {
         for (; cycles < until; cycles += TURN) {
             core->runTurn();
-            for (int i = 0; i < TURN / 512; i++) host.sound(port, core->spu.sounding() ? core->spu.nextSample() : 0);
+            const bool onDevice = devices.hears(port); // It's heard where it's seen
+            for (int i = 0; i < TURN / 512; i++) {
+                const int sample = core->spu.sounding() ? core->spu.nextSample() : 0;
+                if (onDevice) devices.sound(port, sample);
+                else speakers[port].add(sample);
+            }
             if ((intoFrame += TURN) >= FRAME) intoFrame -= FRAME, endFrame();
         }
     }
@@ -102,23 +147,18 @@ private:
         for (int k = 0; k < 10; k++) held >> k & 1 ? core->input.pressKey(k) : core->input.releaseKey(k);
         frames++;
         while (uint32_t *picture = core->gpu.takePicture()) {
-            host.show(port, picture);
+            devices.show(port, picture);
+            gbaScreens[port].take(picture);
             save(picture);
             core->gpu.freePicture(picture);
+            core->gpu.frameskip = gbaScreens[port].canRest() ? 7 : 0;
         }
     }
-    uint32_t keys() const {
-        uint32_t held = host.buttons(port) & 0x3FF;
-        const PadState pad = g_pads[port];
-        if (!pad.connected) return held;
-        static const uint16_t map[10] = { PAD_A, PAD_B, PAD_Z | PAD_X, PAD_START, PAD_RIGHT, PAD_LEFT, PAD_UP, PAD_DOWN, PAD_R, PAD_L | PAD_Y };
-        for (int k = 0; k < 10; k++) held |= (pad.buttons & map[k]) ? 1u << k : 0;
-        held |= pad.stick_x > 170 ? 16 : pad.stick_x < 86 ? 32 : 0;
-        return held | (pad.stick_y > 170 ? 64 : pad.stick_y < 86 ? 128 : 0);
-    }
-    void save(const uint32_t *picture) const {
+    uint32_t keys() const { return gbaKeysHeld[port] | padKeys(g_pads[port]); }
+    void save(const uint32_t *picture) {
         static const char *const folder = getenv("FOUR_SWORDS_SHOTS");
-        if (!folder || frames % 60) return;
+        if (!folder || frames < saved + 60) return;
+        saved = frames;
         char path[300];
         snprintf(path, sizeof(path), "%s/gba%d-%05u.ppm", folder, port + 1, frames / 60);
         FILE *f = fopen(path, "wb");
@@ -143,32 +183,39 @@ static void runAll() {
     event_schedule_in(TV_FRAME / PARTS, runAll);
 }
 
+static const char *biosFile() {
+    const char *const file = getenv("FOUR_SWORDS_BIOS");
+    return file ? file : FOUR_SWORDS_BIOS_FILE;
+}
+bool gbasPossible() {
+    static const bool good = plat_readable(biosFile());
+    return good;
+}
 static bool begin() {
-    if (host.open()) {
-        for (int i = 0; i < 4; i++) host.seat(i, i);
+    if (devices.open())
         std::thread([] {
-            while (true) host.round(), std::this_thread::sleep_for(std::chrono::microseconds(16683 / CompanionHost::PER_FRAME));
+            while (true) devices.round(), std::this_thread::sleep_for(std::chrono::microseconds(16683 / CompanionHost::PER_FRAME));
         }).detach();
-    }
     else fprintf(stderr, "UDP port %d is in use, so no device can join\n", lan::PORT);
+    if (!gbasPossible()) fprintf(stderr, "There's no GBA BIOS at %s, so nobody has a GBA\n", biosFile());
     event_schedule_in(TV_FRAME / PARTS, runAll);
     return true;
 }
+bool gbaPlugged(int port) {
+    static const char *const chosen = getenv("FOUR_SWORDS_GBAS");
+    return gbasPossible() && (chosen ? atoi(chosen) : gbasWanted.load()) >> port & 1;
+}
+bool gbaInUse(int port) { return gbaPlugged(port) && gbaScreens[port].inUse; }
+bool gbaHasPicture(int port) { return gbaPlugged(port) && gbaScreens[port].count; }
 
 static int answer(int port, const uint8_t *sent, uint32_t size, uint8_t *reply) {
     static const bool begun = begin();
-    static const char *const always = getenv("FOUR_SWORDS_GBAS"), *const file = getenv("FOUR_SWORDS_BIOS");
-    static const uint32_t plugged = always ? atoi(always) : 0;
-    static uint64_t seen[4];
-    // A dropout doesn't pull the cable: the device has half a minute to return
-    if (host.there(port)) seen[port] = now_ticks();
-    if (!begun || !(plugged >> port & 1 || (seen[port] && now_ticks() - seen[port] < 30 * 60 * TV_FRAME))) return 0;
+    if (!begun || !gbaPlugged(port)) return 0;
     if (!size) return 1;
     Gba &g = gbas[port];
     if (!g.there()) {
-        const char *const bios = file ? file : FOUR_SWORDS_BIOS_FILE;
-        try { g.plug(port, bios); }
-        catch (BiosMissing) { fatal("There's no GBA BIOS of 16 KB at %s", bios); }
+        try { g.plug(port, biosFile()); }
+        catch (BiosMissing) { fatal("The GBA BIOS at %s isn't one of 16 KB", biosFile()); }
     }
     return g.ask(sent, size, reply);
 }

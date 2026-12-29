@@ -14,6 +14,12 @@ public:
     // From any thread
     bool there(int place) const { return devices[place].there; }
     uint32_t buttons(int place) const { return devices[place].there ? devices[place].keys.load() : 0; } // The GBA's ten, and the right stick from bit 24
+    bool hears(int player) const { // Someone's device plays this player's sound
+        for (const Device &d : devices)
+            if (d.there && d.hears && d.player == player) return true;
+        return false;
+    }
+    void shake(int place, bool on) { devices[place].shakes = on; }
     void seat(int place, int player) { devices[place].player = player; } // Whose GBA it shows, or -1
     void show(int player, const uint32_t *picture) { // 160 rows of 256 dots, as the emulator makes them
         for (Device &d : devices) {
@@ -40,7 +46,8 @@ public:
 
 private:
     struct Device {
-        std::atomic<bool> there{ false }, hears{ false };
+        std::atomic<bool> there{ false }, hears{ false }, shakes{ false };
+        bool shook = false;
         std::atomic<int> player{ -1 };
         std::atomic<uint32_t> keys{ 0 };
         uint32_t heardAt = 0, joined = 0;
@@ -75,7 +82,8 @@ private:
         Device &d = devices[place];
         const bool there = net.there(place);
         const int player = d.player;
-        bool tell = turn % 120 == 0;
+        const bool shakes = d.shakes;
+        bool tell = turn % (shakes ? 8 : 120) == 0 || shakes != d.shook;
         if (there && (!d.there || d.joined != net.joined(place) || d.shows != player)) {
             std::lock_guard<std::mutex> guard(d.lock);
             if (d.joined != net.joined(place)) d.sound.forget(), d.heardAt = lan::microseconds();
@@ -91,7 +99,8 @@ private:
         const uint32_t now = lan::microseconds();
         if (now - d.heardAt > 1000000) d.keys = 0; // Its buttons aren't held for good if it's gone
         if (tell) {
-            const Seat seat = { SEAT, uint8_t(player + 1), VERSION, 0 };
+            const Seat seat = { SEAT, uint8_t(player + 1), VERSION, shakes };
+            d.shook = shakes;
             net.send(place, &seat, sizeof(seat));
         }
         if (now - d.heardAt > 60000) return; // It has too much to do, and more would only make that worse

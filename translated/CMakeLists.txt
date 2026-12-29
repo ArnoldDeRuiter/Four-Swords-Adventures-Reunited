@@ -16,7 +16,8 @@ gcn_add_game(
   TABLES ${CMAKE_SOURCE_DIR}/tables
   IMAGE_DIR ${CMAKE_SOURCE_DIR}/../private/disc
   FPS 60
-  SOURCES ${CMAKE_SOURCE_DIR}/source/gbas.cpp)
+  SOURCES ${CMAKE_SOURCE_DIR}/source/gbas.cpp ${CMAKE_SOURCE_DIR}/source/game-hooks.cpp
+    ${CMAKE_SOURCE_DIR}/source/card.cpp ${CMAKE_SOURCE_DIR}/source/movies.cpp)
 
 file(GLOB GBA_SOURCES ${CMAKE_SOURCE_DIR}/../gba/src/*.cpp)
 add_library(gba STATIC ${GBA_SOURCES})
@@ -33,6 +34,16 @@ foreach(target four-swords four-swords_bench)
     target_compile_definitions(${target} PRIVATE FOUR_SWORDS_BIOS_FILE="${BIOS_FILE}")
   endif()
 endforeach()
+
+# What needs a window. The benchmark has none
+if(TARGET four-swords)
+  foreach(file tv players menu choices controls-sdl controls-switch)
+    target_sources(four-swords PRIVATE ${CMAKE_SOURCE_DIR}/source/${file}.cpp)
+  endforeach()
+  set(LETTERS ${CMAKE_SOURCE_DIR}/../app/source/graphics/letters.bin)
+  target_compile_definitions(four-swords PRIVATE FOUR_SWORDS_LETTERS="${LETTERS}")
+  set_source_files_properties(source/tv.cpp PROPERTIES OBJECT_DEPENDS ${LETTERS})
+endif()
 
 if(NINTENDO_SWITCH)
   nx_generate_nacp(OUTPUT four-swords.nacp NAME "Four Swords Adventures: Reunited" AUTHOR "Reunited" VERSION "0.1")

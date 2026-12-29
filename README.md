@@ -80,7 +80,7 @@ play, and every mix of controllers, phones and second consoles works.
 | **Android 8 or newer** | No | Yes, the app | A OnePlus 5T with the game on a PC |
 | **Switch 1** with homebrew | Built, **not tried yet** | Built, **not tried yet** | Only compiled |
 | **Switch 2** with homebrew | Built, **not tried yet** | Built, **not tried yet** | Only compiled |
-| **LG TV** with webOS, rooted or in developer mode | Yes, up to the title screen so far | No | A rooted LG G5 with webOS 10 |
+| **LG TV** with webOS, rooted or in developer mode | Yes | No | A rooted LG G5 with webOS 10, up to the second level, with a phone as GBA. Best with Detail on Fast |
 
 If you try one of those consoles, please say how it went, with `log.txt` from the game's folder.
 
@@ -173,6 +173,8 @@ They are kept in `choices.txt`, next to the saves folder. On an LG TV one more l
 | Full screen | | F11 | | |
 
 On a PC, Xbox, PlayStation, Switch and GameCube controllers (with the USB adapter) work. Each one that's connected is the next player.
+
+![The game on an LG TV](docs/pictures/tv-game.jpg)
 
 On an LG TV, its remote is player 1: the arrows move, OK is A and channel down is B. Channel up is Start, and pressing it twice quickly opens
 the options. Back and Home leave the game, which keeps running. On a remote with colored buttons, red is Start, green Select and yellow R, and blue

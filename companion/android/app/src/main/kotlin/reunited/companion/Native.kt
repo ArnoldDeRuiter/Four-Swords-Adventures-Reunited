@@ -18,5 +18,6 @@ object Native {
     external fun hold(buttons: Int)
     external fun status(): Int
     external fun player(): Int
+    external fun shakes(): Boolean
     external fun picture(to: Bitmap, seen: Int): Int
 }

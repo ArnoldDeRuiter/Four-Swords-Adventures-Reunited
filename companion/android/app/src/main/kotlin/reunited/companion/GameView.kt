@@ -6,6 +6,11 @@ import android.graphics.Canvas
 import android.graphics.Paint
 import android.graphics.RectF
 import android.graphics.Typeface
+import android.os.Build
+import android.os.SystemClock
+import android.os.VibrationEffect
+import android.os.Vibrator
+import android.os.VibratorManager
 import android.view.Choreographer
 import android.view.HapticFeedbackConstants
 import android.view.MotionEvent
@@ -21,7 +26,14 @@ class GameView(context: Context, private val askAddress: () -> Unit) : View(cont
     private var seen = 0
     private var status = -1
     private var player = -1
-    private var whole = false // Every dot equally large, instead of as large as it fits
+    private val kept = context.getSharedPreferences("screen", Context.MODE_PRIVATE)
+    private var whole = kept.getBoolean("whole", false) // Every dot equally large, instead of as large as it fits
+    private var smooth = kept.getBoolean("smooth", false)
+    private var choicesUntil = 0L // A tap on the picture shows what can be chosen, for a while
+
+    private val vibrator = if (Build.VERSION.SDK_INT >= 31) context.getSystemService(VibratorManager::class.java)?.defaultVibrator
+        else @Suppress("DEPRECATION") (context.getSystemService(Context.VIBRATOR_SERVICE) as? Vibrator)
+    private var shakes = false
 
     private var touched = 0
     private var controller = 0 // Its buttons
@@ -51,6 +63,7 @@ class GameView(context: Context, private val askAddress: () -> Unit) : View(cont
     fun resume() = Choreographer.getInstance().postFrameCallback(this)
     fun pause() {
         Choreographer.getInstance().removeFrameCallback(this)
+        shake(false)
         touched = 0; controller = 0; sticks = 0
         tell()
     }
@@ -60,14 +73,44 @@ class GameView(context: Context, private val askAddress: () -> Unit) : View(cont
         val number = Native.picture(picture, seen)
         val statusNow = Native.status()
         val playerNow = Native.player()
-        if (number == seen && statusNow == status && playerNow == player) return
+        shake(status == Native.PLAYING && Native.shakes())
+        val choicesGone = choicesUntil != 0L && SystemClock.uptimeMillis() > choicesUntil
+        if (choicesGone) choicesUntil = 0
+        if (number == seen && statusNow == status && playerNow == player && !choicesGone) return
         seen = number; status = statusNow; player = playerNow
         invalidate()
     }
 
+    private fun shake(on: Boolean) {
+        if (on == shakes) return
+        shakes = on
+        if (on) vibrator?.vibrate(VibrationEffect.createOneShot(2000, VibrationEffect.DEFAULT_AMPLITUDE)) else vibrator?.cancel()
+    }
+
+    // --- What can be chosen for the screen ---
+
+    private fun choices(): List<Pair<String, () -> Unit>> = listOf(
+        resources.getString(if (whole) R.string.even_dots else R.string.fill_screen) to { whole = !whole },
+        resources.getString(if (smooth) R.string.smooth else R.string.sharp) to { smooth = !smooth },
+    )
+    private fun choicePlace(i: Int): RectF {
+        val unit = min(room.width(), room.height())
+        val w = unit * 0.3f
+        val gap = unit * 0.03f
+        val count = choices().size
+        val left = shown.centerX() - (w * count + gap * (count - 1)) / 2 + i * (w + gap)
+        return RectF(left, shown.bottom - unit * 0.14f, left + w, shown.bottom - unit * 0.04f)
+    }
+    private fun choose(x: Float, y: Float) {
+        if (choicesUntil != 0L) choices().forEachIndexed { i, choice -> if (choicePlace(i).contains(x, y)) choice.second() }
+        kept.edit().putBoolean("whole", whole).putBoolean("smooth", smooth).apply()
+        choicesUntil = SystemClock.uptimeMillis() + 4000
+        arrange()
+    }
+
     // --- Buttons ---
 
-    private fun tell() = Native.hold(touched or controller or sticks)
+    private fun tell() = Native.hold(Buttons.sent(touched) or controller or sticks)
 
     fun controllerKey(key: Int, down: Boolean) {
         controller = if (down) controller or key else controller and key.inv()
@@ -102,8 +145,7 @@ class GameView(context: Context, private val askAddress: () -> Unit) : View(cont
             for (i in 0 until e.pointerCount) if (i != lifted) now = now or keysAt(e.getX(i), e.getY(i))
         if (begins && keysAt(x, y) == 0 && status == Native.PLAYING && shown.contains(x, y)) {
             performClick()
-            whole = !whole
-            arrange()
+            choose(x, y)
         }
         if (now and touched.inv() != 0) performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
         if (now != touched) { touched = now; tell(); invalidate() }
@@ -163,6 +205,7 @@ class GameView(context: Context, private val askAddress: () -> Unit) : View(cont
         buttons = listOf(
             round(Buttons.A, "A", right + size * 0.24f, middle - size * 0.12f),
             round(Buttons.B, "B", right - size * 0.24f, middle + size * 0.12f),
+            flat(Buttons.FORMATION, "F", right - size * 0.24f, middle + size * 0.47f, size * 0.34f, small),
             flat(Buttons.L, "L", left, top + size * 0.05f + shoulder / 2, size * 0.86f, shoulder),
             flat(Buttons.R, "R", right, top + size * 0.05f + shoulder / 2, size * 0.86f, shoulder),
             flat(Buttons.SELECT, "SELECT", left, bottom - size * 0.08f - small / 2, size * 0.6f, small),
@@ -175,10 +218,19 @@ class GameView(context: Context, private val askAddress: () -> Unit) : View(cont
     override fun onDraw(canvas: Canvas) {
         if (status == Native.PLAYING) {
             val even = shown.width() / 240 % 1 == 0f
-            dots.isFilterBitmap = !even && shown.width() / 240 < 3 // On small screens uneven dots would show
+            dots.isFilterBitmap = smooth || (!even && shown.width() / 240 < 3) // On small screens uneven dots would show
             canvas.drawBitmap(picture, null, shown, dots)
+            if (choicesUntil != 0L) choices().forEachIndexed { i, choice -> drawChoice(canvas, choicePlace(i), choice.first) }
         } else tellStatus(canvas)
         if (showsButtons) drawButtons(canvas)
+    }
+
+    private fun drawChoice(canvas: Canvas, place: RectF, name: String) {
+        fill.color = 0xE02E2E2E.toInt()
+        canvas.drawRoundRect(place, place.height() / 3, place.height() / 3, fill)
+        text.color = 0xFFFFFFFF.toInt()
+        text.textSize = place.height() * 0.38f
+        canvas.drawText(name, place.centerX(), place.centerY() + text.textSize * 0.36f, text)
     }
 
     private fun drawButtons(canvas: Canvas) {

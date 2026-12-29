@@ -69,6 +69,7 @@ NATIVE(void, stop)(JNIEnv *, jobject) {
 NATIVE(void, hold)(JNIEnv *, jobject, jint buttons) { player.hold(buttons); }
 NATIVE(jint, status)(JNIEnv *, jobject) { return player.status(); }
 NATIVE(jint, player)(JNIEnv *, jobject) { return player.player(); }
+NATIVE(jboolean, shakes)(JNIEnv *, jobject) { return player.shakes(); }
 NATIVE(jint, picture)(JNIEnv *env, jobject, jobject bitmap, jint seen) {
     sound.look();
     AndroidBitmapInfo info;

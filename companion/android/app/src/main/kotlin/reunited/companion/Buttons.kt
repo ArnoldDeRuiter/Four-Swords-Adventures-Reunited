@@ -17,6 +17,7 @@ object Buttons {
     const val DOWN = 128
     const val R = 256
     const val L = 512
+    const val FORMATION = 1 shl 16 // Only in this app: with it, the directions are the right stick's
     private const val STICK_RIGHT = 1 shl 24
     private const val STICK_LEFT = 1 shl 25
     private const val STICK_UP = 1 shl 26
@@ -47,6 +48,14 @@ object Buttons {
             else -> if (y > 0) STICK_DOWN else STICK_UP
         }
         return move or formation
+    }
+
+    /** What the console hears of these. */
+    fun sent(keys: Int): Int {
+        if (keys and FORMATION == 0) return keys
+        val stick = (if (keys and RIGHT != 0) STICK_RIGHT else 0) or (if (keys and LEFT != 0) STICK_LEFT else 0) or
+            (if (keys and UP != 0) STICK_UP else 0) or (if (keys and DOWN != 0) STICK_DOWN else 0)
+        return keys and (FORMATION or RIGHT or LEFT or UP or DOWN).inv() or stick
     }
 
     fun toward(x: Float, y: Float, least: Float): Int =

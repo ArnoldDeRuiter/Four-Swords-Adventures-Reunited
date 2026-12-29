@@ -17,7 +17,7 @@ gcn_add_game(
   IMAGE_DIR ${CMAKE_SOURCE_DIR}/../private/disc
   FPS 60
   SOURCES ${CMAKE_SOURCE_DIR}/source/gbas.cpp ${CMAKE_SOURCE_DIR}/source/game-hooks.cpp
-    ${CMAKE_SOURCE_DIR}/source/card.cpp ${CMAKE_SOURCE_DIR}/source/movies.cpp ${CMAKE_SOURCE_DIR}/source/tests.cpp)
+    ${CMAKE_SOURCE_DIR}/source/card.cpp ${CMAKE_SOURCE_DIR}/source/movies.cpp ${CMAKE_SOURCE_DIR}/source/maps.cpp ${CMAKE_SOURCE_DIR}/source/tests.cpp)
 
 file(GLOB GBA_SOURCES ${CMAKE_SOURCE_DIR}/../gba/src/*.cpp)
 add_library(gba STATIC ${GBA_SOURCES})

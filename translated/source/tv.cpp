@@ -1,3 +1,4 @@
+#include "choices.h"
 #include "tv.h"
 #include <algorithm>
 #include <chrono>
@@ -453,7 +454,27 @@ static void save() {
     fclose(f);
 }
 
+// How smooth it was on a TV or console, for log.txt
+[[maybe_unused]] static void logSpeed() {
+    static uint32_t then = 0, last = 0, pictures = 0, longest = 0, late = 0, stepsThen = 0;
+    const uint32_t now = milliseconds(), took = now - last;
+    last = now;
+    if (!then || took > 1000) {
+        then = now, stepsThen = gameFrames, pictures = longest = late = 0;
+        return;
+    }
+    pictures++, longest = std::max(longest, took), late += took > 25;
+    if (now - then < 10000) return;
+    const float seconds = (now - then) / 1000.0f;
+    fprintf(stderr, "Speed: %.1f pictures a second, the game at %.0f%%, slowest picture %u ms, %u late, detail %s\n", pictures / seconds,
+        (gameFrames - stepsThen) / seconds / 0.6f, longest, late, choices.fine ? "fine" : "fast");
+    then = now, stepsThen = gameFrames, pictures = longest = late = 0;
+}
+
 void drawTv(int, int) {
+#if defined(__SWITCH__) || defined(__WEBOS__)
+    logSpeed();
+#endif
     for (int i = 0; i < 4; i++)
         if (gbaPlaces[i].w) drawGba(i, gbaPlaces[i]);
     if (showSpeed) drawSpeed();

@@ -21,6 +21,7 @@ namespace gx {
 void render_keep_picture(bool on);  // copy each presented picture, for render_show_again
 bool render_show_again();           // false if there is none
 void render_set_sharp(bool on);     // 16-colour art with crisp texels instead of bilinear ones
+void render_set_internal_scale(int scale);  // at any time, on the thread that draws
 }
 // Holds the guest's clock from any thread; no time passes for the game.
 void clock_hold(bool on);

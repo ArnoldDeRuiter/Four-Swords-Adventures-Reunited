@@ -149,6 +149,7 @@ If it keeps looking, enter the address of the machine with the game, which the g
 | Option | Choices |
 | --- | --- |
 | Picture | **Sharp**: crisp pixels. *Original*: as smooth as on a GameCube |
+| Detail | **Fine**: drawn at twice the GameCube's resolution. *Fast*: at its own, which is less work, for a TV or Switch that drops pictures |
 | Player 1 Uses | **Both**: the first device is player 1's GBA, and their controller works too. *Controller*, or *Phone* |
 | TV on Phones | How sharp the TV's picture on devices is. *Sharp* is 640 by 480, *Fast* 320 by 240. **Sharp** on a PC, **Fast** on a Switch |
 | Rumble | **When Hit**: whoever is hit. *Everyone* or *Player 1 Only* also have explosions and the like |
@@ -176,6 +177,8 @@ the options. Back and Home leave the game, which keeps running. On a remote with
 opens the options.
 On a keyboard connected to the TV, Enter is A and Space is Start; the other keys are as on a PC. A controller, a keyboard or a phone plays better, as
 the remote has no L, R, Select or formations without colored buttons.
+
+The TV's screen saver stays away while someone plays on a phone or controller. Two minutes after the last button it may come, as usual.
 
 ### The Android app
 

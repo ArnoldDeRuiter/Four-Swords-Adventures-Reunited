@@ -16,6 +16,7 @@ static const struct {
     const char *words[3];
 } options[] = {
     { "Picture", &Choices::sharp, { "Original", "Sharp" } },
+    { "Detail", &Choices::fine, { "Fast", "Fine" } },
     { "Player 1 Uses", &Choices::playerOne, { "Both", "Controller", "Phone" } },
     { "TV on Phones", &Choices::phoneTv, { "Fast", "Sharp" } },
     { "Rumble", &Choices::rumble, { "Player 1 Only", "Everyone", "When Hit" } },
@@ -27,6 +28,8 @@ static_assert(COUNT <= MENU_LINES);
 
 void applyChoices() {
     gx::render_set_sharp(choices.sharp);
+    static int fine = true; // Leaves --scale alone until it's changed here
+    if (choices.fine != fine) gx::render_set_internal_scale(choices.fine ? 2 : 1), fine = choices.fine;
     gbaVolume = choices.gbaVolume;
     devices.tv.sharpness = choices.phoneTv ? 2 : 1;
     showSpeed = choices.showSpeed;
@@ -63,7 +66,7 @@ static void change(int by, bool around) {
     }
     applyChoices();
     show();
-    if (&value == &choices.sharp) waitForPicture(3); // The game goes on for a moment to draw it the other way
+    if (&value == &choices.sharp || &value == &choices.fine) waitForPicture(3); // The game goes on for a moment to draw it the other way
 }
 
 bool updateMenu(uint32_t keys) {

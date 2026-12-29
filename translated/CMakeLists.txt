@@ -15,4 +15,16 @@ gcn_add_game(
   SYMBOLS ${CMAKE_SOURCE_DIR}/../private/fsa-decomp/config/G4SE01/symbols.txt
   TABLES ${CMAKE_SOURCE_DIR}/tables
   IMAGE_DIR ${CMAKE_SOURCE_DIR}/../private/disc
-  FPS 60)
+  FPS 60
+  SOURCES ${CMAKE_SOURCE_DIR}/source/gbas.cpp)
+
+file(GLOB GBA_SOURCES ${CMAKE_SOURCE_DIR}/../gba/src/*.cpp)
+add_library(gba STATIC ${GBA_SOURCES})
+set_target_properties(gba PROPERTIES CXX_STANDARD 17)
+target_compile_options(gba PRIVATE -Ofast)
+foreach(target four-swords four-swords_bench)
+  if(TARGET ${target})
+    target_link_libraries(${target} PRIVATE gba)
+    target_compile_definitions(${target} PRIVATE FOUR_SWORDS_FOLDER="${CMAKE_SOURCE_DIR}")
+  endif()
+endforeach()

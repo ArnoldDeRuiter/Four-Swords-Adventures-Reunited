@@ -14,8 +14,6 @@ bool gbaAnswered(); // Without taking the answers
 uint32_t gbaDone(); // The ports whose command was carried out since the last call
 int gbaAnswer(int port, uint8_t *to, int size); // The bytes it gave back, 0 if the GBA wasn't listening
 void gbaWait(uint32_t microseconds); // Until a command is done, or this long
-uint32_t gbaKey(
-    const uint8_t *challenge, int color, int speed, uint32_t length, uint32_t *second); // The sound chip's part of starting a GBA
 
 void gbaKeys(int port, uint32_t held); // A, B, Select, Start, Right, Left, Up, Down, R, L from bit 0
 

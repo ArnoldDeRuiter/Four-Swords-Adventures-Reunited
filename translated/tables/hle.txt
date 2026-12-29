@@ -3,3 +3,4 @@ OSPanic
 OSResetSystem
 OSSaveContext
 OSLoadContext
+__GBAX02

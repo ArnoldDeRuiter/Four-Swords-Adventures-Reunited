@@ -1,4 +1,5 @@
 // Memory, CPU helper routines, timing and event scheduling.
+#include "frontend.h"
 #include "runtime.h"
 #include "platform.h"
 #include "mmu.h"
@@ -531,8 +532,16 @@ static void clock_jump(uint64_t edges) {
 // which is at least every SI poll (1/120 s). When the host falls behind, the shortfall is
 // caught up (above) or, under GCN_CATCHUP=0 or in a replay with no jump recorded here,
 // forgiven: the game then slows down instead of fast-forwarding later.
+static std::atomic<bool> g_held{false};
+void clock_hold(bool on) { g_held = on; }
+
 void clock_pace() {
     clock_log();
+    if (g_held) {
+        const uint64_t from = host_ns();
+        while (g_held) std::this_thread::sleep_for(std::chrono::milliseconds(2));
+        g_pace_offset_ns -= (int64_t)(host_ns() - from);
+    }
     if (!g_virtual_clock) return;
     if (const uint64_t edges = input_replay_take_jump(g_vcount)) clock_jump(edges);
     if (g_time_scale <= 0) return;

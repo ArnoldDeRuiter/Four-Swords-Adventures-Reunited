@@ -2,6 +2,7 @@
 //
 // One source serves desktop OpenGL 3.3 core and OpenGL ES 3.2; where the two profiles
 // differ, the difference is confined to the small block of helpers below.
+#include "../frontend.h"
 #include "../runtime.h"
 #include "render.h"
 #include "render_gl.h"
@@ -1325,6 +1326,9 @@ static void upload_texture(const TexData& t, bool from_pbo = false, size_t pbo_o
     }
 }
 
+static bool g_sharp = false;
+void render_set_sharp(bool on) { g_sharp = on; }
+
 static GLuint get_sampler(uint32_t mode0, uint32_t mode1, uint32_t levels) {
     uint32_t key = (mode0 & 0x3FFFFF) ^ (mode1 << 22) ^ (levels << 30);
     auto it = g_samplers.find(key);
@@ -2342,6 +2346,8 @@ static void apply_state(const PixelState& st, int prim) {
                 const uint32_t mode0 = gt->depth ? bp[base] & ~0xF0u : bp[base];  // see GlTex::depth
                 sampler = get_sampler(mode0, bp[base + 4], gt->efb ? 1 : gt->levels);
                 if (gt->depth) texsnap |= 1u << m;
+                // C4 textures that are smoothed: the game's pixel art
+                else if (g_sharp && ((img0 >> 20) & 15) == 8 && (bp[base] >> 4 & 1)) texsnap |= 0x100u << m;
             } else {
                 id = 0;
             }
@@ -2746,6 +2752,36 @@ static void blit_rect_to_output(GLuint src_tex, uint32_t tex_w, uint32_t tex_h, 
 static void blit_to_output(const EfbCopyCmd& c, GLuint src_tex) {
     blit_rect_to_output(src_tex, EFB_W, EFB_H, c.src_x, c.src_y, c.src_w, c.src_h);
 }
+static bool g_keep = false;
+static GLuint g_kept_tex = 0, g_kept_fbo = 0;
+static int g_kept_w = 0, g_kept_h = 0;
+void render_keep_picture(bool on) { g_keep = on; }
+// Draws what the blit has bound once more, into a texture of its own.
+static void keep_picture(int w, int h) {
+    if (!g_kept_fbo) glGenFramebuffers(1, &g_kept_fbo), glGenTextures(1, &g_kept_tex);
+    GLint source = 0;
+    glGetIntegerv(GL_TEXTURE_BINDING_2D, &source);
+    glBindFramebuffer(GL_FRAMEBUFFER, g_kept_fbo);
+    if (w != g_kept_w || h != g_kept_h) {
+        g_kept_w = w, g_kept_h = h;
+        glBindTexture(GL_TEXTURE_2D, g_kept_tex);
+        glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, w, h, 0, GL_RGBA, GL_UNSIGNED_BYTE, nullptr);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+        glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, g_kept_tex, 0);
+        glBindTexture(GL_TEXTURE_2D, (GLuint)source);
+    }
+    glViewport(0, 0, w, h);
+    glDrawArrays(GL_TRIANGLE_STRIP, 0, 4);
+}
+bool render_show_again() {
+    if (!g_kept_w) return false;
+    blit_rect_to_output(g_kept_tex, 1, 1, 0, 0, 1, 1);
+    g_applied.valid = false;
+    return true;
+}
 static void blit_rect_to_output(GLuint src_tex, uint32_t tex_w, uint32_t tex_h, uint32_t rx, uint32_t ry, uint32_t rw, uint32_t rh) {
     glBindFramebuffer(GL_FRAMEBUFFER, g_output_fbo);
     glDisable(GL_SCISSOR_TEST);
@@ -2762,7 +2798,9 @@ static void blit_rect_to_output(GLuint src_tex, uint32_t tex_w, uint32_t tex_h, 
     int w = g_win_w, h = g_win_h;
     int vw = w, vh = w * 3 / 4;
     if (vh > h) { vh = h; vw = h * 4 / 3; }
-    glViewport((w - vw) / 2, (h - vh) / 2, vw, vh);
+    int place[4] = {(w - vw) / 2, (h - vh) / 2, vw, vh};
+    if (g_frontend.place) g_frontend.place(w, h, place);
+    glViewport(place[0], h - place[1] - place[3], place[2], place[3]);
     glUseProgram(g_blit_prog);
     glActiveTexture(GL_TEXTURE0);
     glBindTexture(GL_TEXTURE_2D, src_tex);
@@ -2772,6 +2810,10 @@ static void blit_rect_to_output(GLuint src_tex, uint32_t tex_w, uint32_t tex_h, 
     glUniform4fv(g_blit_u_rect, 1, rect);
     glBindVertexArray(g_copy_vao);
     glDrawArrays(GL_TRIANGLE_STRIP, 0, 4);
+    if (g_keep && src_tex != g_kept_tex) keep_picture(rw * g_scale, rh * g_scale);
+    if (g_frontend.presented && src_tex != g_kept_tex) g_frontend.presented(src_tex, rect);
+    glBindFramebuffer(GL_FRAMEBUFFER, g_output_fbo);
+    if (g_frontend.overlay) g_frontend.overlay(w, h);
     glBindVertexArray(g_vao);
 }
 

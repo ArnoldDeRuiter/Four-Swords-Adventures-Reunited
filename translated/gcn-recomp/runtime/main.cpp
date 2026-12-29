@@ -1,5 +1,6 @@
 // Entry point and SDL frontend: window, input, audio. The main thread executes GX
 // batches produced by the guest thread.
+#include "frontend.h"
 #include "runtime.h"
 #include "platform.h"
 #include "input_script.h"
@@ -220,7 +221,10 @@ static void merge_desktop_pad(PadState& p) {
     rumbling = motor;
 }
 
+Frontend g_frontend;
+
 static void update_pad() {
+    if (g_frontend.pads) return g_frontend.pads();
     PadState p;
     p.connected = true;
     merge_desktop_pad(p);
@@ -233,6 +237,7 @@ static bool pump_events() {
     SDL_Event e;
     bool running = true;
     while (SDL_PollEvent(&e)) {
+        if (g_frontend.event && g_frontend.event(e)) continue;
         input_map_event(e);
         if (e.type == SDL_QUIT) running = false;
         // A device controls.txt binds is the file's alone.
@@ -400,7 +405,7 @@ int main(int argc, char** argv) {
                                                   (gl_debug ? SDL_GL_CONTEXT_DEBUG_FLAG : 0));
     SDL_GL_SetAttribute(SDL_GL_DOUBLEBUFFER, 1);
     SDL_Window* win = SDL_CreateWindow(GCN_APP_LABEL, SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED,
-                                       1280, 960, SDL_WINDOW_OPENGL | SDL_WINDOW_RESIZABLE | SDL_WINDOW_ALLOW_HIGHDPI |
+                                       1280, g_frontend.place ? 720 : 960, SDL_WINDOW_OPENGL | SDL_WINDOW_RESIZABLE | SDL_WINDOW_ALLOW_HIGHDPI |
                                        (hidden ? SDL_WINDOW_HIDDEN : 0));
     if (!win) fatal("SDL_CreateWindow: %s", SDL_GetError());
     // Ask for the newest core profile first: the renderer needs only GCN_GL_MAJOR.MINOR, but an
@@ -454,6 +459,7 @@ int main(int argc, char** argv) {
     if (first_person) gx::render_set_first_person(true);
     if (gx::g_dump_dir) plat_make_dirs(gx::g_dump_dir);
 
+    if (g_frontend.start) g_frontend.start();
     audio_open();
 
     uint32_t entry = boot_load(iso);
@@ -470,7 +476,10 @@ int main(int argc, char** argv) {
         SDL_GL_GetDrawableSize(win, &dw, &dh);
         gx::render_set_window_size(dw, dh);
         auto b = gx::take_batch(4);
-        if (!b) continue;
+        if (!b) {
+            if (g_frontend.again && g_frontend.again() && gx::render_show_again()) SDL_GL_SwapWindow(win), SDL_Delay(12);
+            continue;
+        }
         // GCN_STEREOLOG=1: what the game's stereo hook (vr_game.h) would have a headset
         // show, whenever the answer changes, numbered as the frame dumps are.
         static const bool stereolog = getenv("GCN_STEREOLOG") != nullptr;
@@ -535,6 +544,7 @@ int main(int argc, char** argv) {
             }
         }
     }
+    if (g_frontend.stop) g_frontend.stop();
     record::finish();
     input_log_end();
     input_map_shutdown();

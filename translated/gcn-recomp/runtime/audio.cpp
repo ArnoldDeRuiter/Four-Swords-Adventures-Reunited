@@ -5,6 +5,7 @@
 // in a backend beside this file -- audio_sdl.cpp on the desktop, audio_aaudio.cpp on
 // Android -- each of which supplies audio_open() and calls audio_render() from whatever
 // callback its API hands it.
+#include "frontend.h"
 #include "runtime.h"
 #include "hw/dtk.h"
 #include <algorithm>
@@ -200,6 +201,7 @@ void audio_render(int16_t* out, int frames) {
         }
         ai_stream_advance(elapsed);
     }
+    if (g_frontend.mix) g_frontend.mix(out, frames);
     audio_wav_capture(out, frames);
     if (g_audio_tap) g_audio_tap(out, frames);
 }

@@ -467,7 +467,12 @@ std::string gen_pixel_shader(const ShaderKey& k) {
     // where gl_PointCoord means nothing.
     s += "uniform int u_points;\nuniform float u_point_off[8];\n";
     s += "uniform int u_texsnap;\n";
-    s += "#define snap_tex(m, t) (((u_texsnap >> (m)) & 1) != 0 ? floor(t) + 0.5 : (t))\n";
+    // Bits 8 to 15: to the middle of the texel, but for an edge as wide as a pixel of the picture.
+    s += "vec2 crisp_tex(vec2 t) {\n"
+         "  vec2 d = max(abs(dFdx(t)), abs(dFdy(t))), f = fract(t - 0.5);\n"
+         "  return t - f + clamp((f - 0.5) * max(1.0 / (d + 1.0 / 1024.0), 1.0) + 0.5, 0.0, 1.0);\n"
+         "}\n";
+    s += "#define snap_tex(m, t) (((u_texsnap >> (m)) & 1) != 0 ? floor(t) + 0.5 : ((u_texsnap >> (m)) & 256) != 0 ? crisp_tex(t) : (t))\n";
     // A macro, not a function: a sampler array has to be indexed by a constant
     // expression in GLSL ES (and strictly in GLSL 330 as well). Every call site
     // passes a literal map index, so expansion makes the index constant.

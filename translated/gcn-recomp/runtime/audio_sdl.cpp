@@ -36,12 +36,14 @@ bool audio_open() {
     }
     if (!g_dev) {
         g_dev = SDL_OpenAudioDevice(nullptr, 0, &want, &have, 0);
+#ifndef __WEBOS__  // the TV's SDL is older than this function
         char* name = nullptr;
         SDL_AudioSpec spec;
         if (g_dev && SDL_GetDefaultAudioInfo(&name, &spec, 0) == 0 && name) {
             LOG(LOG_AI, "audio: the default device, %s", name);
             SDL_free(name);
         }
+#endif
     }
     if (!g_dev) {
         LOG(LOG_AI, "audio: cannot open device: %s", SDL_GetError());

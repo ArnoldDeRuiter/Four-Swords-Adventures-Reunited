@@ -80,7 +80,7 @@ play, and every mix of controllers, phones and second consoles works.
 | **Android 8 or newer** | No | Yes, the app | A OnePlus 5T with the game on a PC |
 | **Switch 1** with homebrew | Built, **not tried yet** | Built, **not tried yet** | Only compiled |
 | **Switch 2** with homebrew | Built, **not tried yet** | Built, **not tried yet** | Only compiled |
-| **LG TV** with webOS, rooted or in developer mode | Built, **not tried yet** | No | Only on a PC that acts as its processor, without a picture |
+| **LG TV** with webOS, rooted or in developer mode | Yes, up to the title screen so far | No | A rooted LG G5 with webOS 10 |
 
 If you try one of those consoles, please say how it went, with `log.txt` from the game's folder.
 

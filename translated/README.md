@@ -65,7 +65,7 @@ devices, to see whether the console is fast enough. `FOUR_SWORDS_THREADS=0` runs
 ## LG TV
 
 `./make-game.sh webos` makes an `.ipk` for webOS, with the webosbrew toolchain. Programs on these TVs are 32-bit and use OpenGL ES, so `webos.cmake`
-turns that on. For the same graphics on a PC, build with `-DGCN_GL_ES=ON`.
+turns that on. The package has no SDL in it: the toolchain's can't open a window, the TV's own (2.0.14) can. For the same graphics on a PC, build with `-DGCN_GL_ES=ON`.
 
 The package holds no disc or BIOS. The game looks for a folder called `four-swords` with the disc and `gba_bios.bin` in it: on a USB stick, in
 `/media/internal`, in `/media/developer`, and in the app's own folder.
@@ -74,7 +74,7 @@ The package holds no disc or BIOS. The game looks for a folder called `four-swor
 
 webOS runs each app in a closed-off folder of its own (a jail), `/var/palm/jail/org.reunited.fourswords`. A stick that was plugged in
 after that folder was set up is empty for the app. When the app finds no game, it asks Homebrew Channel to link the stick into that folder, and
-looks again. That needs a rooted TV; it isn't tried on a TV yet. By hand, over SSH as root, with the app closed:
+looks again. That needs a rooted TV. By hand, over SSH as root, with the app closed:
 
     for m in /tmp/usb/*/*; do mkdir -p "/var/palm/jail/org.reunited.fourswords$m" && mount --bind "$m" "/var/palm/jail/org.reunited.fourswords$m"; done
 

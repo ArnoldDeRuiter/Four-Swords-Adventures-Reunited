@@ -28,7 +28,7 @@ if [ $kind = webos ]; then
     mkdir -p $to
     docker run --rm -u "$(id -u):$(id -g)" -e HOME=/tmp -v "$PWD:/work" -w /work/translated $image bash -c "
         cmake -G Ninja -S . -B build-webos -DCMAKE_BUILD_TYPE=Release -DCMAKE_TOOLCHAIN_FILE=/work/translated/webos.cmake && ninja -C build-webos -j$jobs four-swords &&
-        python3 -I make-ipk.py build-webos /opt/webos/arm-webos-linux-gnueabi/sysroot ../$to/four-swords.ipk"
+        python3 -I make-ipk.py build-webos ../$to/four-swords.ipk"
     cp private/bios/gba_bios.bin $to/
     [ -n "$(find $to -iname 'game.*iso')" ] || cp "$disc" "$to/game.${disc##*.}"
     echo "Done. Copy the four-swords folder in private/usb-webos to a USB stick, and install the .ipk in it on the TV"

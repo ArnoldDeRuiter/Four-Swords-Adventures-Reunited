@@ -14,8 +14,10 @@ void pad_set_state(int chan, const PadState& s) {
 static SiDevice g_devices[4];
 void si_set_device(int chan, SiDevice device) { g_devices[chan] = device; }
 
+static bool device_there(int chan) { return g_devices[chan] && g_devices[chan](chan, nullptr, 0, nullptr) > 0; }
+
 static PadState pad_get(int chan) {
-    if (g_devices[chan]) return {};
+    if (device_there(chan)) return {};
     // Replay substitutes the logged state for the live one; recording sees what the
     // guest actually read, whichever that was.
     PadState p;
@@ -76,7 +78,7 @@ static void si_transfer_complete() {
     g_comcsr &= ~CSR_TSTART;
     g_comcsr |= CSR_TCINT;
     uint8_t reply[128] = {};
-    if (g_devices[chan] && g_devices[chan](chan, g_iobuf, outlen, reply) > 0) {
+    if (device_there(chan) && g_devices[chan](chan, g_iobuf, outlen, reply) > 0) {
         g_comcsr &= ~CSR_COMERR;
         memcpy(g_iobuf, reply, inlen);
     } else if (!p.connected) {
@@ -178,7 +180,7 @@ void si_write32(uint32_t off, uint32_t v) {
             g_busy = true;
             // A device's bytes take their real time: 4 microseconds a bit, both ways.
             const uint32_t out = (v >> 16) & 0x7F, in = (v >> 8) & 0x7F;
-            event_schedule_in(g_devices[(v >> 1) & 3] ? (out + in) * 32 * (TB_FREQ / 1000000) : TB_FREQ / 20000, si_transfer_complete);
+            event_schedule_in(device_there((v >> 1) & 3) ? (out + in) * 32 * (TB_FREQ / 1000000) : TB_FREQ / 20000, si_transfer_complete);
         }
         break;
     }

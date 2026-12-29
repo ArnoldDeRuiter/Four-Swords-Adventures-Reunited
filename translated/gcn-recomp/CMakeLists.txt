@@ -474,6 +474,8 @@ function(gcn_add_game)
   # Platform libraries the runtime needs beyond SDL2. The benchmark links none of this.
   set(GCN_PLATFORM_LIBS "")
   if(GCN_BENCH_ONLY OR GCN_VISIONOS)
+  elseif(NINTENDO_SWITCH)
+    # SDL2's own list has EGL and Mesa, and glad finds the entry points.
   elseif(APPLE)
     list(APPEND GCN_PLATFORM_LIBS "-framework OpenGL")
   elseif(WIN32)
@@ -496,8 +498,12 @@ function(gcn_add_game)
   if(GCN_GUEST_CHECKS)
     list(APPEND GCN_GAME_DEFS GCN_GUEST_CHECKS)
   endif()
+  set(_default_iso "${GAME_ISO}")
+  if(NINTENDO_SWITCH)
+    set(_default_iso "")
+  endif()
   set(GCN_ENTRY_DEFS
-    GCN_DEFAULT_ISO="${GAME_ISO}"
+    GCN_DEFAULT_ISO="${_default_iso}"
     GCN_APP_LABEL="${G_LABEL}"
     GCN_GAME_FPS=${G_FPS})
 

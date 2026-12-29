@@ -1,5 +1,6 @@
 // Host OS services: POSIX and Windows implementations of platform.h.
 #include "platform.h"
+#include <algorithm>
 #include <cctype>
 #include <chrono>
 #include <ctime>
@@ -188,6 +189,103 @@ bool plat_read_at(PlatFile* f, uint64_t offset, void* dst, uint32_t len) {
 }
 
 // ===========================================================================
+#elif defined(__SWITCH__)
+// ===========================================================================
+#include <fcntl.h>
+#include <malloc.h>
+#include <pthread.h>
+#include <switch.h>
+#include <unistd.h>
+
+// There is no reserving without memory behind it, but an application has 3 GB: only up to the locked cache's end is used.
+void* plat_reserve(size_t size, void*) { return memalign(0x200000, size < 0x20200000 ? size : 0x20200000); }
+bool plat_commit(void* base, size_t size) {
+    memset(base, 0, size);
+    return true;
+}
+
+void plat_network_start() { socketInitializeDefault(); }
+void plat_backtrace_print() {}
+void plat_watchdog(int, int) {}
+// The whole process goes, as the guest's threads can't be stopped one by one.
+void plat_exit_now(int) {
+    fflush(nullptr);
+    fsync(fileno(stderr));
+    svcExitProcess();
+    for (;;) {}
+}
+void plat_relaunch(char** argv) {
+    envSetNextLoad(argv[0], argv[0]);
+    plat_exit_now(0);
+}
+void plat_install_crash_handlers(void (*)(), void (*)(const void*, int)) {}
+
+// A crash goes to the log. Offsets are what aarch64-none-elf-addr2line takes with the .elf.
+extern "C" {
+extern char __start__[];
+alignas(16) u8 __nx_exception_stack[0x8000];
+u64 __nx_exception_stack_size = sizeof(__nx_exception_stack);
+void __libnx_exception_handler(ThreadExceptionDump* d) {
+    const u64 base = (u64)__start__;
+    fprintf(stderr, "CRASH: %x at %llx, from %llx, address %llx\n", d->error_desc, (unsigned long long)(d->pc.x - base),
+            (unsigned long long)(d->lr.x - base), (unsigned long long)d->far.x);
+    plat_exit_now(1);
+}
+}
+
+bool plat_thread_start(void* (*fn)(void*), void* arg, size_t stack_size) {
+    // A stack takes real memory here, and a guest's is 64 KB at most.
+    stack_size = std::min<size_t>(stack_size, 2 << 20);
+    pthread_attr_t attr;
+    pthread_attr_init(&attr);
+    pthread_attr_setstacksize(&attr, stack_size);
+    pthread_t th;
+    const int rc = pthread_create(&th, &attr, fn, arg);
+    pthread_attr_destroy(&attr);
+    if (rc != 0) fprintf(stderr, "pthread_create: %s\n", strerror(rc));
+    else pthread_detach(th);
+    return rc == 0;
+}
+void plat_thread_exit() {
+    pthread_exit(nullptr);
+    for (;;) {}
+}
+
+long plat_utc_offset_seconds() {
+    const time_t t = time(nullptr);
+    struct tm utc;
+    gmtime_r(&t, &utc);
+    utc.tm_isdst = -1;
+    return (long)(t - mktime(&utc));
+}
+
+bool plat_readable(const char* path) { return path && *path && access(path, R_OK) == 0; }
+bool plat_replace_file(const char* from, const char* to) {
+    remove(to);  // FAT has no replacing rename
+    return rename(from, to) == 0;
+}
+
+struct PlatFile { int fd; std::mutex m; };
+PlatFile* plat_open_read(const char* path) {
+    const int fd = open(path, O_RDONLY);
+    if (fd < 0) return nullptr;
+    PlatFile* f = new PlatFile;
+    f->fd = fd;
+    return f;
+}
+bool plat_read_at(PlatFile* f, uint64_t offset, void* dst, uint32_t len) {
+    if (!f) return false;
+    std::lock_guard<std::mutex> lk(f->m);
+    if (lseek(f->fd, (off_t)offset, SEEK_SET) < 0) return false;
+    for (uint32_t done = 0; done < len;) {
+        const ssize_t r = read(f->fd, (uint8_t*)dst + done, len - done);
+        if (r <= 0) return false;
+        done += (uint32_t)r;
+    }
+    return true;
+}
+
+// ===========================================================================
 #else  // POSIX
 // ===========================================================================
 #include <csignal>
@@ -354,6 +452,10 @@ static long current_tid() {
     uint64_t id = 0;
     pthread_threadid_np(nullptr, &id);
     return (long)id;
+#elif defined(__SWITCH__)
+    u64 id = 0;
+    svcGetThreadId(&id, CUR_THREAD_HANDLE);
+    return (long)id;
 #else
     return (long)syscall(SYS_gettid);
 #endif
@@ -365,6 +467,8 @@ static void set_thread_name(const char* name) {
     if (MultiByteToWideChar(CP_UTF8, 0, name, -1, w, 64)) SetThreadDescription(GetCurrentThread(), w);
 #elif defined(__APPLE__)
     pthread_setname_np(name);
+#elif defined(__SWITCH__)
+    (void)name;
 #else
     char n[16];  // Linux keeps 15 characters
     snprintf(n, sizeof(n), "%s", name);
@@ -380,6 +484,11 @@ static void (*g_role_listener)(ThreadRole, long);
 void plat_thread_role(ThreadRole role, const char* name) {
     set_thread_name(name);
     const long tid = current_tid();
+#if defined(__SWITCH__)
+    // Threads stay on the core they're made on, so each kind gets one of the three.
+    const int core = role == ThreadRole::GuestMain ? 1 : role == ThreadRole::RenderMain ? 0 : 2;
+    svcSetThreadCoreMask(CUR_THREAD_HANDLE, core, 1u << core);
+#endif
 #if defined(__linux__)
     // The render workers (the vertex transform) yield to the rest when cores are short. A
     // headset gives an app three cores, and in its heaviest scenes the five busy threads

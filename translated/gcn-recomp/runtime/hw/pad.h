@@ -22,6 +22,7 @@ void pad_set_state(int chan, const PadState& s);
 bool pad_motor(int chan);
 
 // Another device than a controller on a channel. It gets the bytes sent, and writes its
-// reply (up to 128 bytes) and returns its size, or 0 to not respond. Runs on the guest thread.
+// reply (up to 128 bytes) and returns its size, or 0 to not respond. Asked with no bytes, it
+// returns whether it's plugged in: the channel has its controller if not. On the guest thread.
 using SiDevice = int (*)(int chan, const uint8_t* sent, uint32_t size, uint8_t* reply);
 void si_set_device(int chan, SiDevice device);

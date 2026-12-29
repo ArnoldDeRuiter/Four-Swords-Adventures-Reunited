@@ -183,11 +183,20 @@ static void merge_desktop_pad(PadState& p) {
     if (g_ctrl) {
         auto b = [&](SDL_GameControllerButton btn) { return SDL_GameControllerGetButton(g_ctrl, btn); };
         if (b(SDL_CONTROLLER_BUTTON_A)) p.buttons |= PAD_A;
-        if (b(SDL_CONTROLLER_BUTTON_X)) p.buttons |= PAD_B;
-        if (b(SDL_CONTROLLER_BUTTON_B)) p.buttons |= PAD_X;
         if (b(SDL_CONTROLLER_BUTTON_Y)) p.buttons |= PAD_Y;
         if (b(SDL_CONTROLLER_BUTTON_START)) p.buttons |= PAD_START;
+#ifdef __SWITCH__
+        // SDL names these buttons as they're printed, and L and R click without being a trigger.
+        if (b(SDL_CONTROLLER_BUTTON_B)) p.buttons |= PAD_B;
+        if (b(SDL_CONTROLLER_BUTTON_X)) p.buttons |= PAD_X;
+        if (b(SDL_CONTROLLER_BUTTON_BACK)) p.buttons |= PAD_Z;
+        if (b(SDL_CONTROLLER_BUTTON_LEFTSHOULDER)) { p.buttons |= PAD_L; p.trig_l = 255; }
+        if (b(SDL_CONTROLLER_BUTTON_RIGHTSHOULDER)) { p.buttons |= PAD_R; p.trig_r = 255; }
+#else
+        if (b(SDL_CONTROLLER_BUTTON_X)) p.buttons |= PAD_B;
+        if (b(SDL_CONTROLLER_BUTTON_B)) p.buttons |= PAD_X;
         if (b(SDL_CONTROLLER_BUTTON_RIGHTSHOULDER)) p.buttons |= PAD_Z;
+#endif
         if (b(SDL_CONTROLLER_BUTTON_DPAD_UP)) p.buttons |= PAD_UP;
         if (b(SDL_CONTROLLER_BUTTON_DPAD_DOWN)) p.buttons |= PAD_DOWN;
         if (b(SDL_CONTROLLER_BUTTON_DPAD_LEFT)) p.buttons |= PAD_LEFT;
@@ -235,7 +244,34 @@ static bool pump_events() {
 }
 
 // ---------------------------------------------------------------------------
+#ifdef __SWITCH__
+// The menu gives no arguments: options.txt has them, one a line, and NAME=value for the environment.
+void plat_network_start();  // platform.cpp
+static void switch_begin(int& argc, char**& argv) {
+    freopen("log.txt", "w", stderr);
+    setvbuf(stderr, nullptr, _IOLBF, 1024);
+    plat_network_start();
+    static std::vector<char*> args{argc ? argv[0] : strdup("")};
+    if (FILE* f = fopen("options.txt", "r")) {
+        char line[256];
+        while (fgets(line, sizeof(line), f)) {
+            line[strcspn(line, "\r\n")] = 0;
+            char* equals = strchr(line, '=');
+            if (line[0] == '-') args.push_back(strdup(line));
+            else if (equals && line[0] != '#') *equals = 0, setenv(line, equals + 1, 1);
+        }
+        fclose(f);
+    }
+    argc = (int)args.size();
+    args.push_back(nullptr);
+    argv = args.data();
+}
+#endif
+
 int main(int argc, char** argv) {
+#ifdef __SWITCH__
+    switch_begin(argc, argv);
+#endif
     // The game resetting the console starts it again in a fresh process, as a power cycle
     // would -- except in a replay, which would only replay itself from the start again.
     static char** s_argv = argv;
@@ -247,8 +283,15 @@ int main(int argc, char** argv) {
     std::string iso_default = GCN_DEFAULT_ISO;
     if (!plat_readable(iso_default.c_str())) iso_default = plat_find_file("rom", ".iso");
     if (iso_default.empty()) iso_default = plat_find_file("rom", ".ciso");
+#ifdef __SWITCH__
+    if (iso_default.empty()) iso_default = plat_find_file(".", ".iso");
+    if (iso_default.empty()) iso_default = plat_find_file(".", ".ciso");
+    const bool input_log_default = false;  // the SD card is slow
+#else
+    const bool input_log_default = true;
+#endif
     const char* iso = iso_default.c_str();
-    bool headless = false, hidden = false, input_log = true, first_person = false, fast = false, vr = false;
+    bool headless = false, hidden = false, input_log = input_log_default, first_person = false, fast = false, vr = false;
     std::string input_log_dir, replay_dir;
     // --record=<file>[ --record-size=WxH]: a movie of the window with the game's audio (record.h).
     const char* record_to = nullptr;
@@ -484,6 +527,9 @@ int main(int argc, char** argv) {
                 char title[128];
                 snprintf(title, sizeof(title), GCN_APP_LABEL " - %.1f fps", frames / secs);
                 SDL_SetWindowTitle(win, title);
+#ifdef __SWITCH__
+                fprintf(stderr, "%s\n", title);
+#endif
                 frames = 0;
                 t0 = now;
             }

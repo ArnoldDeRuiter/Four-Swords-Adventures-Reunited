@@ -41,13 +41,17 @@ milliseconds late without harm.
 
 ## Switch 2: what's possible
 
-There's no public custom firmware for the Switch 2. A software exploit (ns2jb) works on some older firmware, has to be started again after each
-restart, and firmware 23.5.0 is reported to close it. So:
+There's no custom firmware for the Switch 2, but there are ways to start programs as an ordinary app: an offline exploit
+[reported to work on both consoles](https://www.notebookcheck.net/Switch-2-Developer-unveils-a-universal-exploit-that-works-entirely-offline.1347373.0.html),
+and ns2jb, which [firmware 23.5.0 is reported to close](https://www.nintendolife.com/news/2026/11/switch-2-supposedly-jailbroken-via-software-only-exploit).
+A [homebrew launcher](https://www.notebookcheck.net/Nintendo-Switch-2-Homebrew-Launcher-reportedly-demonstrated-as-jailbreak-app-disappears-from-eShop-listings.1432482.0.html)
+has been shown with it.
 
-- **Switch 1 is the target.** It needs one that can run homebrew (Atmosphère).
-- **Switch 2 is a second build** of the same source, for when there's a way to start it. No work depends on it. Normal Switch 1 homebrew files
-  aren't a way in: a Switch 2 without an exploit doesn't start them.
-- As the second screen a Switch 2 has the same limit. An Android device doesn't, so it's the main one.
+That suits this port. All its code is compiled beforehand, so it doesn't have to make code while it runs, which an ordinary app may not do.
+
+- **Switch 1 with Atmosphère comes first**, as it's the slower one and the one we can test on.
+- **Switch 2 gets the same file first.** Open questions there: does its launcher give a program 700 MB of memory, and does Mesa's OpenGL work?
+  If OpenGL doesn't, the picture needs another way out.
 
 ## Sharing it
 
@@ -71,10 +75,10 @@ Each one ends with something that can be checked. The first two don't depend on 
 
 **B. The game on ARM64**
 
-1. Translate `main.dol` with gcn-recomp and `symbols.txt`. *Done when every function compiles.* Needs your own disc.
-2. Start it on the PC. Lead the functions in `app/replaced-functions.txt` to ours, step by step. *Done at the title screen.*
-3. Connect the four GBAs: `gbaSend` and `gbaAnswer` in `gba.cpp` in place of the serial port. *Done when a GBA leaves its logo.*
-4. Connect `companion/host.h`. *Done when a phone shows the inside of a cave.* **From here on it can be played on a PC.**
+1. ✅ Translate `main.dol` with gcn-recomp and `symbols.txt`: all 11,557 functions compile.
+2. ✅ Start it on the PC. Title, menus, making a save, the story and walking around work, with gcn-recomp's own graphics, sound and memory card.
+3. ✅ Connect the four GBAs, at the serial port: `translated/source/gbas.cpp`. The game sends its program to them and it runs.
+4. Connect `companion/host.h`. It is in, but the inside of a cave has yet to be seen on a phone.
 5. Compare with the Wii U: pictures, sound, saves (`fsa-save.gci` has to work on both).
 
 **C. The Switch**
@@ -93,9 +97,8 @@ Each one ends with something that can be checked. The first two don't depend on 
 | Translated code and the thread switching don't agree | B2 | gcn-recomp has a way for this. Its other games use the same Nintendo library |
 | gcn-recomp is young, and has one author | Any time | Keep our own copy at a fixed commit. DolRecomp is the fallback |
 | Wi-Fi: phones save power and packets come in bursts | A5 | A low-latency lock (in the app already), 5 GHz, or the Switch's own network |
-| Nobody can start homebrew on a current Switch 2 | Known | Switch 1 is the target |
+| A Switch 2's launcher gives too little memory, or has no OpenGL | The first try there | Switch 1 is the target |
 
 ## What's needed from you
 
-- An ISO of your own US copy (`G4SE01`) and `gba_bios.bin`, in `private/`. B can't begin without them
-- Which Switch it is, and whether it runs Atmosphère. For C
+- Tries on the Switch 1: `translated/README.md` says how. `log.txt` next to the app has the frame rate and what went wrong

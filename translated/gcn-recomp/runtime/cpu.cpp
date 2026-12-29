@@ -70,6 +70,9 @@ void fatal(const char* fmt, ...) {
     }
     plat_backtrace_print();
     fflush(stderr);
+#ifdef __SWITCH__
+    plat_exit_now(1);
+#endif
     abort();
 }
 

@@ -38,6 +38,12 @@
 // audio.cpp calls this with every block it hands to the device.
 extern void (*g_audio_tap)(const int16_t* samples, int frames);
 
+#ifdef __SWITCH__
+// No programs to pipe to here, so a recording never starts.
+#define popen(command, mode) ((void)(command), (FILE*)nullptr)
+#define pclose(file) ((void)(file), 0)
+#endif
+
 namespace record {
 namespace {
 

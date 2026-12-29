@@ -1,7 +1,7 @@
 // The four GBAs in the game's controller ports. Each runs as far as the game's own clock has come, so a run can be repeated exactly
 //
 //   FOUR_SWORDS_BIOS       the GBA's BIOS. ../private/bios/gba_bios.bin without it
-//   FOUR_SWORDS_GBAS=15    which are always plugged in, a bit each. 1 without it. The others are while a device has joined
+//   FOUR_SWORDS_GBAS=15    which are always plugged in, a bit each. Without it, a GBA is there once a device joins
 //   FOUR_SWORDS_SHOTS=dir  saves each GBA's screen there once a second
 #include <atomic>
 #include <chrono>
@@ -111,11 +111,15 @@ static bool begin() {
 static int answer(int port, const uint8_t *sent, uint32_t size, uint8_t *reply) {
     static const bool begun = begin();
     static const char *const always = getenv("FOUR_SWORDS_GBAS"), *const file = getenv("FOUR_SWORDS_BIOS");
-    static const uint32_t plugged = always ? atoi(always) : 1;
-    if (!begun || !(plugged >> port & 1 || host.there(port))) return 0;
+    static const uint32_t plugged = always ? atoi(always) : 0;
+    static uint64_t seen[4];
+    // A dropout doesn't pull the cable: the device has half a minute to return
+    if (host.there(port)) seen[port] = now_ticks();
+    if (!begun || !(plugged >> port & 1 || (seen[port] && now_ticks() - seen[port] < 30 * 60 * TV_FRAME))) return 0;
+    if (!size) return 1;
     Gba &g = gbas[port];
     if (!g.there()) {
-        const char *const bios = file ? file : FOUR_SWORDS_FOLDER "/../private/bios/gba_bios.bin";
+        const char *const bios = file ? file : FOUR_SWORDS_BIOS_FILE;
         try { g.plug(port, bios); }
         catch (BiosMissing) { fatal("There's no GBA BIOS of 16 KB at %s", bios); }
     }

@@ -15,6 +15,9 @@ struct Choices { // Each is the number of a word in choices.cpp and in the menu,
     int rumble = WHEN_HIT; // The game's own options turn it off
     int gbaVolume = MOST_VOLUME; // Of the GBAs' tunes on the TV
     int showSpeed = false;
+#ifdef FOUR_SWORDS_FAST_CLOUDS
+    int fastClouds = true; // Leaves out what's outside the picture, or draws all of it as the game does
+#endif
 };
 extern Choices choices;
 void readChoices();

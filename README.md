@@ -156,6 +156,8 @@ If it keeps looking, enter the address of the machine with the game, which the g
 | GBA Volume | The GBAs' tunes on the TV |
 | Show FPS | **Off** or *On* |
 
+They are kept in `choices.txt`, next to the saves folder. On an LG TV one more line there is read when the game starts: `clouds fast` leaves out the clouds outside the picture, and `clouds original` draws all of them, as the game itself does. Both look the same.
+
 ![The options on a PC](docs/pictures/pc-menu.jpg)
 
 ### Buttons

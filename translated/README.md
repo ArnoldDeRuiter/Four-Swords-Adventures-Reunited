@@ -100,4 +100,5 @@ These go in front of the command, or into `options.txt`:
 | `FOUR_SWORDS_WHITE=x:y:width:height` | Logs how many white dots are there in every picture, to catch flickering text |
 | `FOUR_SWORDS_SLOW=18` | Makes each picture take that many milliseconds longer, like a slower machine |
 | `FOUR_SWORDS_MAPS=check` | Compares our maps with the game's own, byte for byte |
+| `FOUR_SWORDS_CLOUDS=check` | Compares our clouds with the game's own, byte for byte. Needs a build with `-DFOUR_SWORDS_FAST_CLOUDS=ON` |
 | `SDL_AUDIODRIVER=dummy` | Plays without a sound device, and `GCN_WAV=file` records it |

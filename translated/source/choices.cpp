@@ -19,6 +19,9 @@ static const struct {
     { "phonetv", &Choices::phoneTv, { "fast", "sharp" } },
     { "rumble", &Choices::rumble, { "player1", "everyone", "whenhit" } },
     { "fps", &Choices::showSpeed, { "off", "on" } },
+#ifdef FOUR_SWORDS_FAST_CLOUDS
+    { "clouds", &Choices::fastClouds, { "original", "fast" } },
+#endif
 };
 
 void readChoices() {

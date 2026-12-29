@@ -298,6 +298,7 @@ static void updatePlayers() {
         if (frame - p.at >= p.length) continue;
         scripted[p.player] |= p.keys, scriptedFormation[p.player] |= p.formation, all |= p.keys;
     }
+    if (!presses().empty()) someonePlays(); // A screen saver would slow a test down
     for (Source &s : sources) {
         all |= s.keys = withMenu(s.keys);
         if (s.keys || s.formation) someonePlays();

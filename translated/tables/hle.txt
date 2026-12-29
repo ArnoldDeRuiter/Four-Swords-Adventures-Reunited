@@ -25,3 +25,4 @@ CARDSetStatus
 CARDGetSerialNo
 THPVideoDecode
 drawTileMap
+GXBegin

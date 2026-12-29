@@ -17,7 +17,7 @@ gcn_add_game(
   IMAGE_DIR ${CMAKE_SOURCE_DIR}/../private/disc
   FPS 60
   SOURCES ${CMAKE_SOURCE_DIR}/source/gbas.cpp ${CMAKE_SOURCE_DIR}/source/game-hooks.cpp
-    ${CMAKE_SOURCE_DIR}/source/card.cpp ${CMAKE_SOURCE_DIR}/source/movies.cpp ${CMAKE_SOURCE_DIR}/source/maps.cpp ${CMAKE_SOURCE_DIR}/source/tests.cpp)
+    ${CMAKE_SOURCE_DIR}/source/card.cpp ${CMAKE_SOURCE_DIR}/source/movies.cpp ${CMAKE_SOURCE_DIR}/source/maps.cpp ${CMAKE_SOURCE_DIR}/source/clouds.cpp ${CMAKE_SOURCE_DIR}/source/tests.cpp)
 
 file(GLOB GBA_SOURCES ${CMAKE_SOURCE_DIR}/../gba/src/*.cpp)
 add_library(gba STATIC ${GBA_SOURCES})
@@ -34,6 +34,16 @@ foreach(target four-swords four-swords_bench)
     target_compile_definitions(${target} PRIVATE FOUR_SWORDS_BIOS_FILE="${BIOS_FILE}")
   endif()
 endforeach()
+
+# Only the TV needs this. It leaves squares of the clouds out that are outside the picture
+option(FOUR_SWORDS_FAST_CLOUDS "Skip clouds that can't be seen, unless choices.txt says not to" ${WEBOS})
+if(FOUR_SWORDS_FAST_CLOUDS)
+  foreach(target four-swords four-swords_bench)
+    if(TARGET ${target})
+      target_compile_definitions(${target} PRIVATE FOUR_SWORDS_FAST_CLOUDS)
+    endif()
+  endforeach()
+endif()
 
 # What needs a window. The benchmark has none
 if(TARGET four-swords)

@@ -2,6 +2,7 @@
 #include <algorithm>
 #include "../gcn-recomp/runtime/frontend.h"
 #include "choices.h"
+#include "clouds.h"
 #include "gbas.h"
 #include "tv.h"
 
@@ -33,6 +34,9 @@ void applyChoices() {
     gbaVolume = choices.gbaVolume;
     devices.tv.sharpness = choices.phoneTv ? 2 : 1;
     showSpeed = choices.showSpeed;
+#ifdef FOUR_SWORDS_FAST_CLOUDS
+    skipUnseenClouds = choices.fastClouds;
+#endif
 }
 
 static void show() {

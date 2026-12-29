@@ -1037,3 +1037,12 @@ line of a buffer filled to the brim -- which a display list sized by a dry run i
 pointer came back to the base with its wrap bit set, `GXEndDisplayList` took that for an
 overflow and returned a size of zero, and every call of the list drew nothing.
 `cp_end_excl` in `gx/fifo.cpp` is the exclusive end the arithmetic uses.
+
+## Quads outside the picture
+
+A tile engine may send a whole map every frame, most of it off screen. The hardware clips
+that for next to nothing; here each corner is decoded, transformed, packed and uploaded.
+`set_cull_quads(true)` drops a quad before any of that when all four corners are beyond the
+same edge of clip space, with a hundredth to spare for rounding. It looks only at draws of 16
+quads or more under one position matrix and without normals. It is off by default, because a
+headset shows more than the game's own view.

@@ -376,6 +376,7 @@ static const bool installed = [] {
         startControls();
         startScreensaver();
         host_profile_start(); // Only with GCN_PROFILE=file
+        gx::set_cull_quads(!getenv("FOUR_SWORDS_ALL_TILES")); // The game sends each map whole, and the clouds over it
         gx::set_draw_done_sleeps(true); // Or loading all but stops while the graphics chip is behind
         const std::string address = ownAddress(), help = START_HELP + (address.empty() ? "" : ". Phone app: " + address);
         showMessage("Four Swords Adventures: Reunited", gbasPossible() ? help.c_str() : "gba_bios.bin is missing, so there are no GBAs", 12);

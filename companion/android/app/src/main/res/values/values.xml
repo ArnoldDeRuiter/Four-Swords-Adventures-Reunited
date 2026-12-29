@@ -1,5 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <string name="gba_only">GBA only</string>
+    <string name="with_tv">GBA + TV</string>
+    <string name="thirty">TV 30 FPS</string>
+    <string name="sixty">TV 60 FPS</string>
     <string name="even_dots">Even dots</string>
     <string name="fill_screen">Fill screen</string>
     <string name="sharp">Sharp</string>

@@ -4,6 +4,7 @@ import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Paint
+import android.graphics.Rect
 import android.graphics.RectF
 import android.graphics.Typeface
 import android.os.Build
@@ -29,6 +30,12 @@ class GameView(context: Context, private val askAddress: () -> Unit) : View(cont
     private val kept = context.getSharedPreferences("screen", Context.MODE_PRIVATE)
     private var whole = kept.getBoolean("whole", false) // Every dot equally large, instead of as large as it fits
     private var smooth = kept.getBoolean("smooth", false)
+    private var withTv = kept.getBoolean("tv", false) // The TV's picture and sound too
+    private var fastTv = kept.getBoolean("fastTv", false)
+    private val tvPicture = Bitmap.createBitmap(640, 480, Bitmap.Config.ARGB_8888)
+    private var tvSeen = 0
+    private var inUse = false // The GBA shows more than that one should look at the TV
+    private val tvShown = RectF()
     private var choicesUntil = 0L // A tap on the picture shows what can be chosen, for a while
 
     private val vibrator = if (Build.VERSION.SDK_INT >= 31) context.getSystemService(VibratorManager::class.java)?.defaultVibrator
@@ -55,10 +62,14 @@ class GameView(context: Context, private val askAddress: () -> Unit) : View(cont
     private var room = RectF()
 
     private val dots = Paint()
+    private val tvDots = Paint()
     private val fill = Paint(Paint.ANTI_ALIAS_FLAG)
     private val text = Paint(Paint.ANTI_ALIAS_FLAG).apply { textAlign = Paint.Align.CENTER; typeface = Typeface.DEFAULT_BOLD }
 
-    init { isHapticFeedbackEnabled = true }
+    init {
+        isHapticFeedbackEnabled = true
+        Native.watch(withTv, fastTv)
+    }
 
     fun resume() = Choreographer.getInstance().postFrameCallback(this)
     fun pause() {
@@ -71,13 +82,17 @@ class GameView(context: Context, private val askAddress: () -> Unit) : View(cont
     override fun doFrame(time: Long) {
         Choreographer.getInstance().postFrameCallback(this)
         val number = Native.picture(picture, seen)
+        val tvNumber = if (withTv) Native.tvPicture(tvPicture, tvSeen) else tvSeen
+        val inUseNow = Native.inUse()
         val statusNow = Native.status()
         val playerNow = Native.player()
         shake(status == Native.PLAYING && Native.shakes())
         val choicesGone = choicesUntil != 0L && SystemClock.uptimeMillis() > choicesUntil
         if (choicesGone) choicesUntil = 0
-        if (number == seen && statusNow == status && playerNow == player && !choicesGone) return
-        seen = number; status = statusNow; player = playerNow
+        if (number == seen && tvNumber == tvSeen && inUseNow == inUse && statusNow == status && playerNow == player && !choicesGone) return
+        val arranges = withTv && inUseNow != inUse
+        seen = number; tvSeen = tvNumber; inUse = inUseNow; status = statusNow; player = playerNow
+        if (arranges) arrange()
         invalidate()
     }
 
@@ -89,21 +104,25 @@ class GameView(context: Context, private val askAddress: () -> Unit) : View(cont
 
     // --- What can be chosen for the screen ---
 
-    private fun choices(): List<Pair<String, () -> Unit>> = listOf(
+    private fun choices(): List<Pair<String, () -> Unit>> = listOfNotNull(
+        resources.getString(if (withTv) R.string.with_tv else R.string.gba_only) to { withTv = !withTv },
+        if (withTv) resources.getString(if (fastTv) R.string.sixty else R.string.thirty) to { fastTv = !fastTv } else null,
         resources.getString(if (whole) R.string.even_dots else R.string.fill_screen) to { whole = !whole },
         resources.getString(if (smooth) R.string.smooth else R.string.sharp) to { smooth = !smooth },
     )
     private fun choicePlace(i: Int): RectF {
         val unit = min(room.width(), room.height())
-        val w = unit * 0.3f
-        val gap = unit * 0.03f
+        val gap = unit * 0.02f
         val count = choices().size
-        val left = shown.centerX() - (w * count + gap * (count - 1)) / 2 + i * (w + gap)
-        return RectF(left, shown.bottom - unit * 0.14f, left + w, shown.bottom - unit * 0.04f)
+        val all = RectF(if (shown.isEmpty) tvShown else shown).apply { if (withTv) union(tvShown) }
+        val w = min(unit * 0.3f, all.width() / count - gap)
+        val left = all.centerX() - (w * count + gap * (count - 1)) / 2 + i * (w + gap)
+        return RectF(left, all.bottom - unit * 0.14f, left + w, all.bottom - unit * 0.04f)
     }
     private fun choose(x: Float, y: Float) {
-        if (choicesUntil != 0L) choices().forEachIndexed { i, choice -> if (choicePlace(i).contains(x, y)) choice.second() }
-        kept.edit().putBoolean("whole", whole).putBoolean("smooth", smooth).apply()
+        if (choicesUntil != 0L) (choices().indices.firstOrNull { choicePlace(it).contains(x, y) })?.let { choices()[it].second() }
+        Native.watch(withTv, fastTv)
+        kept.edit().putBoolean("whole", whole).putBoolean("smooth", smooth).putBoolean("tv", withTv).putBoolean("fastTv", fastTv).apply()
         choicesUntil = SystemClock.uptimeMillis() + 4000
         arrange()
     }
@@ -143,7 +162,7 @@ class GameView(context: Context, private val askAddress: () -> Unit) : View(cont
         var now = 0
         if (e.actionMasked != MotionEvent.ACTION_CANCEL)
             for (i in 0 until e.pointerCount) if (i != lifted) now = now or keysAt(e.getX(i), e.getY(i))
-        if (begins && keysAt(x, y) == 0 && status == Native.PLAYING && shown.contains(x, y)) {
+        if (begins && keysAt(x, y) == 0 && status == Native.PLAYING && (shown.contains(x, y) || (withTv && tvShown.contains(x, y)))) {
             performClick()
             choose(x, y)
         }
@@ -175,6 +194,7 @@ class GameView(context: Context, private val askAddress: () -> Unit) : View(cont
         if (room.width() <= 0 || room.height() <= 0) return
         val wide = room.width() > room.height()
         val side = if (wide && showsButtons) room.width() * 0.17f else 0f
+        if (withTv) return arrangeWithTv(wide, side)
         val most = min((room.width() - side * 2) / 240, room.height() / 160)
         val scale = if (whole && most >= 1) most.toInt().toFloat() else most
         val w = 240 * scale
@@ -186,6 +206,36 @@ class GameView(context: Context, private val askAddress: () -> Unit) : View(cont
         else arrangeButtons(room.width() * 0.42f, room.left + room.width() * 0.25f, room.right - room.width() * 0.25f, shown.bottom + room.height() * 0.03f, room.bottom - room.height() * 0.04f)
         val unit = min(room.width(), room.height())
         addressPlace.set(shown.centerX() - unit * 0.25f, shown.centerY() + unit * 0.12f, shown.centerX() + unit * 0.25f, shown.centerY() + unit * 0.24f)
+        invalidate()
+    }
+    /** The TV's picture is large until something happens on the GBA. Then the GBA is, or both are if the phone is held upright. */
+    private fun arrangeWithTv(wide: Boolean, side: Float) {
+        fun fit(to: RectF, shape: Float, w: Float, h: Float, x: Float, y: Float) { // The largest of that shape in the middle
+            val width = min(w, h * shape)
+            to.set(x + (w - width) / 2, y + (h - width / shape) / 2, x + (w + width) / 2, y + (h + width / shape) / 2)
+        }
+        val w = room.width() - side * 2
+        val unit = min(room.width(), room.height())
+        if (wide) {
+            if (inUse) {
+                fit(shown, 1.5f, w, room.height(), room.left + side, room.top)
+                val width = w * 0.26f // In the corner where the GBA shows the least
+                tvShown.set(shown.right - width, shown.bottom - width * 0.75f, shown.right, shown.bottom)
+            } else {
+                fit(tvShown, 4f / 3, w, room.height(), room.left + side, room.top)
+                shown.setEmpty() // It only says that one should look at the TV
+            }
+            arrangeButtons(side, room.left + side / 2, room.right - side / 2, room.top, room.bottom)
+        } else {
+            val below = if (showsButtons) room.width() * 0.62f else 0f
+            val high = room.height() - below
+            val tvHigh = min(room.width() * 0.75f, high * 0.53f)
+            fit(tvShown, 4f / 3, w, tvHigh, room.left, room.top)
+            fit(shown, 1.5f, w, min(room.width() / 1.5f, high - tvHigh), room.left, tvShown.bottom)
+            arrangeButtons(room.width() * 0.42f, room.left + room.width() * 0.25f, room.right - room.width() * 0.25f, shown.bottom + room.height() * 0.01f, room.bottom - room.height() * 0.02f)
+        }
+        addressPlace.set(room.centerX() - unit * 0.25f, room.centerY() + unit * 0.12f, room.centerX() + unit * 0.25f, room.centerY() + unit * 0.24f)
+        if (!wide) addressPlace.offset(0f, (tvShown.bottom + tvShown.top) / 2 - room.centerY())
         invalidate()
     }
     private fun arrangeButtons(size: Float, left: Float, right: Float, top: Float, bottom: Float) {
@@ -205,7 +255,8 @@ class GameView(context: Context, private val askAddress: () -> Unit) : View(cont
         buttons = listOf(
             round(Buttons.A, "A", right + size * 0.24f, middle - size * 0.12f),
             round(Buttons.B, "B", right - size * 0.24f, middle + size * 0.12f),
-            flat(Buttons.FORMATION, "F", right - size * 0.24f, middle + size * 0.47f, size * 0.34f, small),
+            if (room.width() > room.height()) flat(Buttons.FORMATION, "F", right - size * 0.24f, middle + size * 0.47f, size * 0.34f, small)
+            else flat(Buttons.FORMATION, "F", (left + right) / 2, middle + size * 0.3f, size * 0.24f, small),
             flat(Buttons.L, "L", left, top + size * 0.05f + shoulder / 2, size * 0.86f, shoulder),
             flat(Buttons.R, "R", right, top + size * 0.05f + shoulder / 2, size * 0.86f, shoulder),
             flat(Buttons.SELECT, "SELECT", left, bottom - size * 0.08f - small / 2, size * 0.6f, small),
@@ -219,7 +270,13 @@ class GameView(context: Context, private val askAddress: () -> Unit) : View(cont
         if (status == Native.PLAYING) {
             val even = shown.width() / 240 % 1 == 0f
             dots.isFilterBitmap = smooth || (!even && shown.width() / 240 < 3) // On small screens uneven dots would show
-            canvas.drawBitmap(picture, null, shown, dots)
+            if (!withTv) canvas.drawBitmap(picture, null, shown, dots)
+            else {
+                if (!shown.isEmpty) canvas.drawBitmap(picture, null, shown, dots)
+                val width = Native.tvWidth()
+                tvDots.isFilterBitmap = true
+                if (width > 0) canvas.drawBitmap(tvPicture, Rect(0, 0, width, width * 3 / 4), tvShown, tvDots)
+            }
             if (choicesUntil != 0L) choices().forEachIndexed { i, choice -> drawChoice(canvas, choicePlace(i), choice.first) }
         } else tellStatus(canvas)
         if (showsButtons) drawButtons(canvas)
@@ -255,6 +312,7 @@ class GameView(context: Context, private val askAddress: () -> Unit) : View(cont
 
     private fun tellStatus(canvas: Canvas) {
         val unit = min(room.width(), room.height())
+        val middle = addressPlace.top - unit * 0.12f
         val (first, second) = when (status) {
             Native.NO_PLACE -> R.string.no_place to 0
             Native.UNLIKE -> R.string.unlike to R.string.unlike_more
@@ -263,11 +321,11 @@ class GameView(context: Context, private val askAddress: () -> Unit) : View(cont
         }
         text.color = 0xFFFFFFFF.toInt()
         text.textSize = unit * 0.055f
-        canvas.drawText(resources.getString(first), shown.centerX(), shown.centerY() - unit * 0.06f, text)
+        canvas.drawText(resources.getString(first), room.centerX(), middle - unit * 0.06f, text)
         text.color = 0xFFAAAAAA.toInt()
         text.textSize = unit * 0.036f
         val more = if (status == Native.SEARCHING && address.isNotEmpty()) resources.getString(R.string.searching_at, address) else if (second != 0) resources.getString(second) else ""
-        canvas.drawText(more, shown.centerX(), shown.centerY() + unit * 0.02f, text)
+        canvas.drawText(more, room.centerX(), middle + unit * 0.02f, text)
         if (status == Native.WAITING) return
         fill.color = 0xFF3A3A3A.toInt()
         canvas.drawRoundRect(addressPlace, addressPlace.height() / 3, addressPlace.height() / 3, fill)

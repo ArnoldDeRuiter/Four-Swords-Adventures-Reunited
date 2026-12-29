@@ -19,5 +19,9 @@ object Native {
     external fun status(): Int
     external fun player(): Int
     external fun shakes(): Boolean
+    external fun inUse(): Boolean
+    external fun watch(on: Boolean, fast: Boolean)
+    external fun tvPicture(to: Bitmap, seen: Int): Int
+    external fun tvWidth(): Int
     external fun picture(to: Bitmap, seen: Int): Int
 }

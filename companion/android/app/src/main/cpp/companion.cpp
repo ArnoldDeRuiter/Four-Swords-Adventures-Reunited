@@ -3,7 +3,7 @@
 #include <aaudio/AAudio.h>
 #include <android/bitmap.h>
 #include <android/log.h>
-#include "../../../../../player.h"
+#include "../../../../../mixer.h"
 
 static CompanionPlayer player;
 
@@ -21,8 +21,7 @@ public:
         aaudio_result_t r = AAudioStreamBuilder_openStream(b, &stream);
         AAudioStreamBuilder_delete(b);
         if (r == AAUDIO_OK) {
-            gba.step = double(CompanionPlayer::SOUND_RATE) / AAudioStream_getSampleRate(stream);
-            tv.step = double(TvOnDevice::SOUND_RATE) / AAudioStream_getSampleRate(stream);
+            mixer.begin(AAudioStream_getSampleRate(stream));
             r = AAudioStream_requestStart(stream);
         }
         if (r != AAUDIO_OK) __android_log_print(ANDROID_LOG_WARN, "companion", "No sound: %s", AAudio_convertResultToText(r));
@@ -38,24 +37,10 @@ public:
 private:
     AAudioStream *stream = nullptr;
     std::atomic<bool> broken{ false };
-    template <int SIDES> struct Source { // At a rate of its own
-        double step = 1, at = 0; // Between the last two samples
-        int16_t before[SIDES] = {}, after[SIDES] = {};
-        template <typename Hear> void next(Hear hear) {
-            for (at += step; at >= 1; at--) memcpy(before, after, sizeof(before)), hear(after);
-        }
-        int now(int side) const { return int(before[side] + (after[side] - before[side]) * at); }
-    };
-    Source<1> gba;
-    Source<2> tv;
+    DeviceMixer mixer{ player };
 
     static aaudio_data_callback_result_t fill(AAudioStream *, void *self, void *to, int32_t count) {
-        Sound &s = *(Sound *)self;
-        for (int32_t i = 0; i < count; i++) {
-            s.gba.next([](int16_t *sample) { player.hear(sample, 1); });
-            s.tv.next([](int16_t *both) { player.tv.hear(both, 1); });
-            for (int side = 0; side < 2; side++) ((int16_t *)to)[i * 2 + side] = int16_t(std::clamp(s.gba.now(0) + s.tv.now(side), -32768, 32767));
-        }
+        ((Sound *)self)->mixer.fill((int16_t *)to, count);
         return AAUDIO_CALLBACK_RESULT_CONTINUE;
     }
 };

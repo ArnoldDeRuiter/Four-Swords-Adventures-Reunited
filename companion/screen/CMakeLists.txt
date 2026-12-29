@@ -1,0 +1,27 @@
+# The app for a second Switch, or a PC, as a player's GBA screen. It needs neither the game nor a BIOS
+#
+#   cmake -S . -B build -DCMAKE_BUILD_TYPE=Release && cmake --build build -j4
+cmake_minimum_required(VERSION 3.20)
+project(four-swords-screen CXX)
+set(CMAKE_CXX_STANDARD 20)
+set(ROOT ${CMAKE_SOURCE_DIR}/../..)
+add_executable(four-swords-screen main.cpp ${ROOT}/translated/source/controls-sdl.cpp ${ROOT}/translated/source/controls-switch.cpp)
+target_compile_options(four-swords-screen PRIVATE -O2 -fwrapv -Wall)
+set(LETTERS ${ROOT}/app/source/graphics/letters.bin)
+target_compile_definitions(four-swords-screen PRIVATE FOUR_SWORDS_LETTERS="${LETTERS}")
+set_source_files_properties(main.cpp PROPERTIES OBJECT_DEPENDS ${LETTERS})
+if(NINTENDO_SWITCH2) # pkg-config would give a Switch 1's Mesa and libnx
+  target_include_directories(four-swords-screen PRIVATE ${DEVKITPRO}/portlibs/switch/include/SDL2)
+  target_link_libraries(four-swords-screen PRIVATE -lSDL2 -lEGL -lstdc++ -lnx -lpthread)
+else()
+  find_package(PkgConfig REQUIRED)
+  pkg_check_modules(SDL2 REQUIRED IMPORTED_TARGET sdl2)
+  target_link_libraries(four-swords-screen PRIVATE PkgConfig::SDL2)
+endif()
+if(NINTENDO_SWITCH)
+  nx_generate_nacp(OUTPUT four-swords-screen.nacp NAME "Four Swords Screen" AUTHOR "Reunited" VERSION "0.2")
+  nx_create_nro(four-swords-screen NACP four-swords-screen.nacp)
+else()
+  find_package(Threads REQUIRED)
+  target_link_libraries(four-swords-screen PRIVATE Threads::Threads)
+endif()

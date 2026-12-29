@@ -46,6 +46,8 @@ static void read(SwitchPadState &pad, Controller &to) {
     const uint64_t held = padGetButtons(&pad);
     const uint32_t style = padGetStyleSet(&pad);
     const HidAnalogStickState l = padGetStickPos(&pad, 0), r = padGetStickPos(&pad, 1);
+    const auto both = [&](uint64_t two) { return (held & two) == two; };
+    to.click = style & SIDEWAYS ? both(HidNpadButton_LeftSL | HidNpadButton_LeftSR) || both(HidNpadButton_RightSL | HidNpadButton_RightSR) : held & HidNpadButton_StickL;
     const auto part = [](int v) { return v * 100 / JOYSTICK_MAX; };
     if (style & HidNpadStyleTag_NpadJoyLeft) to.buttons = pressed(held, left), to.x = part(-l.y), to.y = part(l.x);
     else if (style & HidNpadStyleTag_NpadJoyRight) to.buttons = pressed(held, right), to.x = part(r.y), to.y = part(-r.x);

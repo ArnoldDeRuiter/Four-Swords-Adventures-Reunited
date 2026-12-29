@@ -11,6 +11,7 @@ public:
     static const int WIDTH = ACROSS * 8, HEIGHT = DOWN * 8, SOUND_RATE = 32888; // What a GBA makes at the TV's speed
     enum Status { SEARCHING, NO_PLACE, UNLIKE, WAITING, PLAYING }; // Waiting: joined, but it has no player yet
     int loseEvery = 0; // For tests
+    void (*onThread)() = nullptr; // Called first on the network's own thread, for an app that wants to place it
 
     ~CompanionPlayer() { stop(); }
     bool start(uint32_t device, const char *address, uint16_t port = lan::PORT) {
@@ -87,6 +88,7 @@ private:
         const uint32_t FRAME = 1000000 / 60;
         uint32_t nextState = lan::microseconds(), since = 0, joins = net.joins;
         bool changed = false, joined = false;
+        if (onThread) onThread();
         uint16_t number = 0;
         begin();
         while (!stopping) {

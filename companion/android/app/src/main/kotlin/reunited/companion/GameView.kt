@@ -275,7 +275,8 @@ class GameView(context: Context, private val askAddress: () -> Unit) : View(cont
         if (!wide) addressPlace.offset(0f, (tvShown.bottom + tvShown.top) / 2 - room.centerY())
         invalidate()
     }
-    private fun arrangeButtons(size: Float, left: Float, right: Float, top: Float, bottom: Float) {
+    private fun arrangeButtons(most: Float, left: Float, right: Float, top: Float, bottom: Float) {
+        val size = min(most, (bottom - top) / 1.8f) // L is above the pad and SELECT below it
         if (!showsButtons) {
             buttons = emptyList()
             cross.setEmpty()

@@ -50,14 +50,14 @@ has been shown with it.
 That suits this port. All its code is compiled beforehand, so it doesn't have to make code while it runs, which an ordinary app may not do.
 
 - **Switch 1 with Atmosphère comes first**, as it's the slower one and the one we can test on.
-- **Switch 2 gets the same file first.** Open questions there: does its launcher give a program 700 MB of memory, and does Mesa's OpenGL work?
-  If OpenGL doesn't, the picture needs another way out.
+- **Switch 2 has a build of its own**, with [ounce-devkit](https://github.com/ouncebrew/ounce-devkit), as a Switch 1's OpenGL driver doesn't know its
+  graphics chip. It compiles from the same source. Open questions: does its launcher give a program 700 MB of memory, and is the picture right?
 
 ## Sharing it
 
 The Wii U's setup page fills the game's own words into a finished app. That doesn't work here, as the translated code is made from the game and is
 a different program. Nothing translated may be in the repository or a release. So each player's computer has to translate their own disc:
-at first with a script and a container that has the compilers, later perhaps with a translator that writes ARM64 directly and runs in the browser.
+at first with a script and a container that has the compilers (`translated/make-game.sh`), later perhaps with a translator that writes ARM64 directly and runs in the browser.
 
 ## Steps
 
@@ -68,10 +68,11 @@ Each one ends with something that can be checked. The first two don't depend on 
 1. ✅ UDP instead of the 3DS's wireless: `companion/lan.h`, with finding the console, four places and coming back after a dropout.
 2. ✅ The console's side without anything of the Wii U: `companion/host.h`. The Switch app will use it as it is.
 3. ✅ A host for the PC, which shows a test picture or runs the real GBA emulator with a BIOS: `companion/desk`.
-4. ✅ An Android app: picture, sound, touch buttons, game controllers. Only tried in Android's emulator so far.
+4. ✅ An Android app: picture, sound, touch buttons, game controllers. Tried on a OnePlus 5T with the game on a PC.
 5. Try it on real phones: delay, Wi-Fi dropouts, four at once. *Done when a button shows within 50 ms on an ordinary 5 GHz network.*
 6. ✅ Rumble, and the TV's picture and sound on the phone (`companion/tv-host.h`, `tv-player.h`), as the 3DS has them but up to 640 by 480.
-7. The same app for a second Switch: `player.h` with libnx for screen, sound and buttons.
+7. ✅ The same for a second Switch or PC: `companion/screen`. Tried on a PC with the real game, not on a Switch yet.
+8. Console to console without a router, with the Switch's own wireless.
 
 **B. The game on ARM64**
 

@@ -44,6 +44,7 @@ static void read(SDL_GameController *c, Controller &to) {
     const bool gameCube = name && SDL_strcasestr(name, "gamecube");
     for (auto &m : map)
         if (SDL_GameControllerGetButton(c, m.button)) to.buttons |= gameCube ? m.onGameCube : m.is;
+    to.click = SDL_GameControllerGetButton(c, SDL_CONTROLLER_BUTTON_LEFTSTICK);
     const auto axis = [&](SDL_GameControllerAxis a) { return SDL_GameControllerGetAxis(c, a) * 100 / 32767; };
     if (axis(SDL_CONTROLLER_AXIS_TRIGGERLEFT) > 30) to.buttons |= PAD_L;
     if (axis(SDL_CONTROLLER_AXIS_TRIGGERRIGHT) > 30) to.buttons |= PAD_R;

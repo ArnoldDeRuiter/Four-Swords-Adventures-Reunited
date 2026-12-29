@@ -2,6 +2,8 @@
 
 *The Legend of Zelda: Four Swords Adventures* on the GameCube is hard to play: you need four people, four Game Boy Advances and four link cables. It was hard enough to do 15-20 years ago. This gets it running on a Wii U with none of that.
 
+**This fork also runs it on a PC, a Switch and a Switch 2, with an Android phone or a second Switch as your GBA.** [All about that is below](#pc-switch-and-android).
+
 ![Four players in Shadow Battle](docs/pictures/shadow-battle.jpg)
 
 The game is on the left of the TV, with each player's GBA screen next to it. When someone walks into a house or a cave, they show
@@ -36,7 +38,7 @@ The game pauses while the menu is open, don't mind the fps drop.
 
 A Nintendo 3DS works as a controller too, with the Companion app. It shows the game on its upper screen and your own GBA on the lower one, like the GameCube and GBA did together. The [player's guide](docs/playing.md#playing-with-a-nintendo-3ds) says how.
 
-You need:
+For the Wii U you need:
 
 - a Wii U with Aroma
 - an ISO of your own US or PAL copy of the game
@@ -44,7 +46,7 @@ You need:
 
 None of those are included here, and you shouldn't ask for them.
 
-To play, download `four-swords-setup.html` from the [latest release](../../releases/latest) and open it in a browser. The
+To play on a Wii U, download `four-swords-setup.html` from the [original project's latest release](https://github.com/PiersonMD/Four-Swords-Adventures-Reunited/releases/latest) and open it in a browser. The
 [player's guide](docs/playing.md) has the setup steps.
 
 This method has only been tested on my own Wii U, and with Firefox and Brave so please let me know if there is any trouble. This was also done with Linux Mint 27, but I doubt the OS would matter.
@@ -63,12 +65,172 @@ This method has only been tested on my own Wii U, and with Firefox and Brave so 
 </details>
 
 
+## PC, Switch and Android
+
+![The game on a PC, with two players in a cave on their GBA screens](docs/pictures/pc-game.jpg)
+
+The game runs on one machine, on its screen or TV. Everyone's GBA is shown beside the game, or on a device in their hands. Up to four people can
+play, and every mix of controllers, phones and second consoles works.
+
+### What works where
+
+| | Runs the game | Is a GBA screen and controller | Tried on |
+| --- | --- | --- | --- |
+| **PC (Linux)** | Yes | Yes, `four-swords-screen` | A real PC, both |
+| **Android 8 or newer** | No | Yes, the app | A OnePlus 5T with the game on a PC |
+| **Switch 1** with homebrew | Built, **not tried yet** | Built, **not tried yet** | Only compiled |
+| **Switch 2** with homebrew | Built, **not tried yet** | Built, **not tried yet** | Only compiled |
+
+If you try one of those consoles, please say how it went, with `log.txt` from the game's folder.
+
+### Getting it
+
+The [releases](../../releases) have the apps for the second screens: Android, Switch, Switch 2 and Linux. **The game itself isn't in there**, for any
+machine, as those files have Nintendo's code in them. Your own computer makes it from your own disc:
+
+1. Get this repository on Linux, with Git, CMake, Python, a C++ compiler and SDL2 (`sudo apt install git cmake g++ python3 libsdl2-dev`). For the
+   consoles you need Docker too.
+2. Put your US disc, as an ISO or CISO, in `private/disc/`, and `gba_bios.bin` in `private/bios/`.
+3. Run one of these:
+
+   ```
+   translated/make-game.sh pc
+   translated/make-game.sh switch
+   translated/make-game.sh switch2
+   ```
+
+4. **PC**: `cd private && ../translated/build/four-swords`. **Switch**: copy the `switch` folder from `private/sd-card-switch/` (or
+   `private/sd-card-switch2/`) to the SD card, and start it from the homebrew menu. On a Switch 1, open that menu by holding R while opening a
+   game. From the album there's too little memory.
+
+Never share what this makes. The PAL release doesn't work here yet, only on the Wii U.
+
+### Joining with a phone or a second console
+
+Both have to be in the same network. Start the game, open the app, and it finds the game by itself. The first device becomes player 1's GBA, whose
+controller still works too, and the next ones are the players without a controller. After a dropout you get your place back.
+
+If it keeps looking, enter the address of the machine with the game, and check that machine's firewall.
+
+> **Linux: the firewall has to let the devices in.** With ufw on, devices keep saying *Looking for the game...* until you allow UDP port 45164:
+>
+> ```
+> sudo ufw allow from 192.168.1.0/24 to any port 45164 proto udp comment 'Four Swords'
+> ```
+>
+> Change `192.168.1.0/24` if your network has other addresses (`ip -4 addr` shows yours). To close it after playing:
+>
+> ```
+> sudo ufw delete allow from 192.168.1.0/24 to any port 45164 proto udp
+> ```
+>
+> There's no password, so anyone in that network can join while the game runs. With firewalld it's `sudo firewall-cmd --add-port=45164/udp`, until
+> the next restart. A Switch needs none of this.
+
+### Screens
+
+| Where | What it shows |
+| --- | --- |
+| The game's own screen or TV | The game, with the GBA of everyone who has no device beside it. They grow when someone goes into a cave or a house |
+| A device, on *GBA only* | Your own GBA |
+| A device, on *GBA + TV* | The TV's picture and sound, and your GBA as soon as something happens there. On a phone held upright both are always shown |
+| A second Switch or PC, on *Side by side* | Both, always |
+
+### Options in the game
+
+**Start and Select together** opens them: + and - on a Switch, or F1 on a PC. The game waits meanwhile.
+
+| Option | Choices |
+| --- | --- |
+| Picture | **Sharp**: crisp pixels. *Original*: as smooth as on a GameCube |
+| Player 1 Uses | **Both**: the first device is player 1's GBA, and their controller works too. *Controller*, or *Phone* |
+| TV on Phones | How sharp the TV's picture on devices is. *Sharp* is 640 by 480, *Fast* 320 by 240. **Sharp** on a PC, **Fast** on a Switch |
+| Rumble | **When Hit**: whoever is hit. *Everyone* or *Player 1 Only* also have explosions and the like |
+| GBA Volume | The GBAs' tunes on the TV |
+| Show FPS | **Off** or *On* |
+
+![The options on a PC](docs/pictures/pc-menu.jpg)
+
+### Buttons
+
+| | GBA | PC keyboard | Switch controller | Single Joy-Con, sideways |
+| --- | --- | --- | --- | --- |
+| Move | D-pad | Arrows | Left stick or D-pad | Stick |
+| A, B | A, B | X, Z | A, B (or Y) | Right and lowest button |
+| L, R | L, R | Q, W | L, R (or ZL, ZR) | SL, SR |
+| Start | Start | Enter | + | + or - |
+| Select | Select | Backspace, C or D | - or X | Press the stick |
+| Formations | | I, J, K, L | Right stick | |
+| Full screen | | F11 | | |
+
+On a PC, Xbox, PlayStation, Switch and GameCube controllers (with the USB adapter) work. Each one that's connected is the next player.
+
+### The Android app
+
+| Looking for the game | GBA only | GBA + TV, held upright |
+| --- | --- | --- |
+| ![Looking for the game](docs/pictures/phone-searching.jpg) | ![The GBA alone](docs/pictures/phone-gba.jpg) | ![The TV's picture above the GBA](docs/pictures/phone-gba-tv.jpg) |
+
+Held sideways, here with the stick instead of the D-pad:
+
+| Looking for the game | GBA only |
+| --- | --- |
+| ![Looking for the game](docs/pictures/phone-wide-searching.jpg) | ![The GBA alone](docs/pictures/phone-wide-gba.jpg) |
+
+| GBA + TV, outside | GBA + TV, in a cave |
+| --- | --- |
+| ![The TV's picture](docs/pictures/phone-wide-tv.jpg) | ![The GBA, with the TV's picture in the corner](docs/pictures/phone-wide-gba-tv.jpg) |
+
+- **Touch buttons**, or a game controller. The touch buttons go away while you use a controller, and come back when you touch the screen.
+- **D-pad or stick**: the small button by the D-pad changes it. Drag from the stick as far as you like, and Link follows your finger.
+- **C** with a direction puts the four Links in a formation, like the GameCube's C-stick.
+- **Tap the picture** for its options:
+
+| Option | Choices |
+| --- | --- |
+| Screens | *GBA only* or *GBA + TV*, with the TV's sound |
+| TV speed | *TV 30 FPS* or *TV 60 FPS* |
+| Size | *Fill screen*, or *Even dots*: every dot equally large |
+| Dots | *Sharp* or *Smooth* |
+| Vibration | *Vibrate: auto* does what Android's settings say. *Vibrate: always* shakes the phone even if they have vibration off for games |
+
+### A second Switch or PC
+
+**Four Swords Screen** makes a second Switch, Switch 2 or PC a player's GBA. It has nothing of the game in it, and needs no disc or BIOS. Put
+`four-swords-screen.nro` in the SD card's `switch` folder. The album's homebrew menu is enough for it. On a PC, start `four-swords-screen`, with the
+game's address after it if you like.
+
+The buttons are those above. **Press the left stick** (SL and SR together on a sideways Joy-Con), touch the screen, or press F1 on a PC for its options:
+
+| Option | Choices |
+| --- | --- |
+| Screens | *GBA*, **GBA + TV** or *Side by side* |
+| TV Picture | **30 FPS** or *60 FPS* |
+| GBA Size | **Fill screen** or *Even dots* |
+| GBA Dots | **Sharp** or *Smooth* |
+| Rumble | **On** or *Off* |
+| Game's Address | Empty: it looks for the game by itself |
+
+| Side by side | Options |
+| --- | --- |
+| ![Side by side](docs/pictures/screen-side-by-side.jpg) | ![The options](docs/pictures/screen-menu.jpg) |
+
+It needs a network with a router. Two consoles can't connect directly yet.
+
+### Saves
+
+`saves/fsa-save.gci`, in the folder the game is started in. It has the same form as the Wii U's, so it should work on both, but that hasn't been tried.
+
+More: [building and testing the game](translated/README.md), [the second screens](companion/README.md), [what's planned](docs/switch-android-plan.md).
+
+## What's in this repository
+
 | Folder | What's in it |
 | --- | --- |
 | `app/` | The Wii U app: what stands in for the GameCube around the game |
 | `gba/` | The GBA emulator, as one library |
 | `handheld/` | The Companion app for the 3DS |
-| `companion/` | The second screens on Android, for the game on [PC and Switch](docs/switch-android-plan.md) |
+| `companion/` | The second screens on Android, a Switch or a PC, for the game on PC and Switch |
 | `translated/` | The game for PC and Switch: its code translated from PowerPC |
 | `setup/` | Prepares the game's code for the app, and makes the setup page that players use |
 | `docs/` | Guides |

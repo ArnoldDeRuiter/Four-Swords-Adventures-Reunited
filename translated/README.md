@@ -11,6 +11,10 @@ their screens go to Android devices with `../companion`. [The plan](../docs/swit
 - `gba_bios.bin` in `../private/bios/`
 - `git clone https://github.com/sh1ftmaker/fsa ../private/fsa-decomp`
 
+## The short way
+
+`./make-game.sh pc`, `./make-game.sh switch` or `./make-game.sh switch2` does everything below. The consoles need Docker.
+
 ## PC
 
 SDL2, CMake and Python are needed.
@@ -42,6 +46,8 @@ docker run --rm -u $(id -u) -e HOME=/tmp -v $PWD/..:/work -w /work/translated de
   cmake -G Ninja -S . -B build-switch -DCMAKE_BUILD_TYPE=Release -DCMAKE_TOOLCHAIN_FILE=/opt/devkitpro/cmake/Switch.cmake
   ninja -C build-switch"
 ```
+
+A Switch 2 needs a build of its own, with ounce-devkit: `./make-game.sh switch2`. It compiles, but hasn't been started on one yet.
 
 Put these together in `switch/four-swords/` on the SD card:
 

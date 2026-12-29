@@ -7,11 +7,7 @@
 #include "../gcn-recomp/runtime/input_map.h"
 #include "controls.h"
 
-#ifdef __WEBOS__
-const char *const MENU_HELP = "Press the blue button for options, and the red one for Start";
-#else
 const char *const MENU_HELP = "Press Start and Select together, or F1, for options";
-#endif
 static SDL_GameController *open[4];
 
 void startControls() {}

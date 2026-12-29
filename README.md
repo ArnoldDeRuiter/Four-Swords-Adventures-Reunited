@@ -116,7 +116,7 @@ Never share what this makes. The PAL release doesn't work here yet, only on the 
 Both have to be in the same network. Start the game, open the app, and it finds the game by itself. The first device becomes player 1's GBA, whose
 controller still works too, and the next ones are the players without a controller. After a dropout you get your place back.
 
-If it keeps looking, enter the address of the machine with the game, and check that machine's firewall.
+If it keeps looking, enter the address of the machine with the game, which the game shows when it starts, and check that machine's firewall.
 
 > **Linux: the firewall has to let the devices in.** With ufw on, devices keep saying *Looking for the game...* until you allow UDP port 45164:
 >
@@ -171,9 +171,11 @@ If it keeps looking, enter the address of the machine with the game, and check t
 
 On a PC, Xbox, PlayStation, Switch and GameCube controllers (with the USB adapter) work. Each one that's connected is the next player.
 
-On an LG TV, its remote is player 1: the arrows move, OK is A, Back is B, red is Start, green is Select, yellow is R, and blue opens the options.
+On an LG TV, its remote is player 1: the arrows move, OK is A and channel down is B. Channel up is Start, and pressing it twice quickly opens
+the options. Back and Home leave the game, which keeps running. On a remote with colored buttons, red is Start, green Select and yellow R, and blue
+opens the options.
 On a keyboard connected to the TV, Enter is A and Space is Start; the other keys are as on a PC. A controller, a keyboard or a phone plays better, as
-the remote has no L or formations.
+the remote has no L, R, Select or formations without colored buttons.
 
 ### The Android app
 

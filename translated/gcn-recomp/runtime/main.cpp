@@ -444,9 +444,6 @@ int main(int argc, char** argv) {
     // wheel or pedals have no reason to stop when another window is clicked.
     SDL_SetHint(SDL_HINT_JOYSTICK_ALLOW_BACKGROUND_EVENTS, "1");
 #ifdef __WEBOS__
-    SDL_SetHint("SDL_WEBOS_ACCESS_POLICY_KEYS_BACK", "true");  // the remote's Back is a button of the game
-#endif
-#ifdef __WEBOS__
     // One at a time: where an app has no udev, SDL still finds controllers but not haptic devices.
     if (SDL_Init(SDL_INIT_VIDEO | SDL_INIT_AUDIO) != 0) fatal("SDL_Init: %s", SDL_GetError());
     fprintf(stderr, "Controllers: %s\n", SDL_InitSubSystem(SDL_INIT_GAMECONTROLLER) ? SDL_GetError() : "ready");

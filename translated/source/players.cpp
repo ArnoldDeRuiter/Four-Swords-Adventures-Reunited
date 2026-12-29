@@ -3,10 +3,13 @@
 // without a controller. If there's none left, it becomes the second screen of someone who has a controller
 #include <SDL.h>
 #include <algorithm>
+#include <arpa/inet.h>
 #include <cstdlib>
 #include <cstring>
 #include <deque>
 #include <string>
+#include <sys/socket.h>
+#include <unistd.h>
 #include <vector>
 #include "../gcn-recomp/runtime/frontend.h"
 #include "../gcn-recomp/runtime/input_map.h"
@@ -42,11 +45,25 @@ static PadState pads[4]; // For someone without a GBA, which happens without its
 static uint32_t keyboard = 0, keyboardFormation = 0;
 
 #ifdef __WEBOS__
-// The LG remote's own buttons, as in SDL_webOS.h. OK is Enter
-static const SDL_Scancode REMOTE_BACK = SDL_Scancode(482), REMOTE_RED = SDL_Scancode(486), REMOTE_GREEN = SDL_Scancode(487),
+// The LG remote's own buttons, as in SDL_webOS.h. OK is Enter, or a click while its pointer shows. Newer remotes have no colored buttons
+static const SDL_Scancode REMOTE_CHANNEL_UP = SDL_Scancode(480), REMOTE_CHANNEL_DOWN = SDL_Scancode(481), REMOTE_RED = SDL_Scancode(486), REMOTE_GREEN = SDL_Scancode(487),
                           REMOTE_YELLOW = SDL_Scancode(488), REMOTE_BLUE = SDL_Scancode(489);
 static const uint32_t ENTER_IS = KEY_A;
+static const char *const START_HELP = "CH down: B. CH up: Start, twice for options";
+
+// Start, or the options for a second press soon after it
+static uint32_t channelUp(bool down) {
+    static bool was = false, second = false;
+    static uint32_t pressed = 0;
+    if (down && !was) {
+        second = !second && pressed && now - pressed < 400;
+        pressed = now;
+    }
+    was = down;
+    return down ? second ? KEY_MENU : KEY_START : 0;
+}
 #else
+static const char *const START_HELP = MENU_HELP;
 static const uint32_t ENTER_IS = KEY_START;
 #endif
 static void readKeyboard() {
@@ -57,7 +74,7 @@ static void readKeyboard() {
         { SDL_SCANCODE_C, KEY_SELECT }, { SDL_SCANCODE_BACKSPACE, KEY_SELECT }, { SDL_SCANCODE_Q, KEY_L }, { SDL_SCANCODE_W, KEY_R }, { SDL_SCANCODE_LEFT, KEY_LEFT },
         { SDL_SCANCODE_RIGHT, KEY_RIGHT }, { SDL_SCANCODE_UP, KEY_UP }, { SDL_SCANCODE_DOWN, KEY_DOWN }, { SDL_SCANCODE_F1, KEY_MENU },
 #ifdef __WEBOS__
-        { SDL_SCANCODE_SPACE, KEY_START }, { REMOTE_BACK, KEY_B }, { REMOTE_RED, KEY_START }, { REMOTE_GREEN, KEY_SELECT }, { REMOTE_YELLOW, KEY_R }, { REMOTE_BLUE, KEY_MENU },
+        { SDL_SCANCODE_SPACE, KEY_START }, { REMOTE_CHANNEL_DOWN, KEY_B }, { REMOTE_RED, KEY_START }, { REMOTE_GREEN, KEY_SELECT }, { REMOTE_YELLOW, KEY_R }, { REMOTE_BLUE, KEY_MENU },
 #endif
     },
       formations[] = { { SDL_SCANCODE_I, FORMATION_UP }, { SDL_SCANCODE_K, FORMATION_DOWN }, { SDL_SCANCODE_J, FORMATION_LEFT },
@@ -66,6 +83,10 @@ static void readKeyboard() {
     keyboard = keyboardFormation = 0;
     for (auto &m : map) keyboard |= down[m.code] ? m.key : 0;
     for (auto &m : formations) keyboardFormation |= down[m.code] ? m.key : 0;
+#ifdef __WEBOS__
+    keyboard |= channelUp(down[REMOTE_CHANNEL_UP]);
+    if (SDL_GetMouseState(nullptr, nullptr) & SDL_BUTTON_LMASK) keyboard |= KEY_A;
+#endif
 }
 
 static void readSources() {
@@ -328,12 +349,27 @@ static bool event(const SDL_Event &e) {
 #endif
     return controlsEvent(e);
 }
+// This machine's own address, for the app on a phone. Connecting like this sends nothing, it only chooses the network
+static std::string ownAddress() {
+    sockaddr_in to = {}, own = {};
+    socklen_t size = sizeof(own);
+    char text[INET_ADDRSTRLEN] = "";
+    to.sin_family = AF_INET, to.sin_port = htons(9);
+    inet_pton(AF_INET, "192.0.2.1", &to.sin_addr);
+    const int s = socket(AF_INET, SOCK_DGRAM, 0);
+    if (s < 0) return "";
+    const bool known = !connect(s, (const sockaddr *)&to, sizeof(to)) && !getsockname(s, (sockaddr *)&own, &size) && own.sin_addr.s_addr;
+    close(s);
+    return known && inet_ntop(AF_INET, &own.sin_addr, text, sizeof(text)) ? text : "";
+}
+
 static const bool installed = [] {
     g_frontend.start = [] {
         readChoices();
         applyChoices();
         startControls();
-        showMessage("Four Swords Adventures: Reunited", gbasPossible() ? MENU_HELP : "gba_bios.bin is missing, so there are no GBAs", 12);
+        const std::string address = ownAddress(), help = START_HELP + (address.empty() ? "" : ". Phone app: " + address);
+        showMessage("Four Swords Adventures: Reunited", gbasPossible() ? help.c_str() : "gba_bios.bin is missing, so there are no GBAs", 12);
     };
     g_frontend.stop = finishCard;
     g_frontend.event = event;

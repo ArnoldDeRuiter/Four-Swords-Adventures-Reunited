@@ -342,7 +342,7 @@ static void drawSpeed() {
     board.draw(16, 16, WIDTH, HEIGHT);
 }
 
-static char message[2][64];
+static char message[2][128];
 static int messagePlayer = -1;
 static uint32_t messageStart = 0, messageEnd = 0;
 static bool messageNew = false;

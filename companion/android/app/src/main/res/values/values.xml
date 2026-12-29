@@ -17,7 +17,8 @@
     <string name="unlike_more">Get both from the same release.</string>
     <string name="waiting">Connected</string>
     <string name="enter_address">Enter Address</string>
-    <string name="address_about">The console\'s IP address. Leave it empty to look for it automatically.</string>
+    <string name="address_about">Type the IP address of the Switch or PC, or leave it empty to search. A PC\'s firewall has to allow UDP port 45164.</string>
+    <string name="address_example">192.168.1.20</string>
     <string name="address_wrong">That isn\'t an IP address</string>
     <string name="ok">OK</string>
     <string name="cancel">Cancel</string>

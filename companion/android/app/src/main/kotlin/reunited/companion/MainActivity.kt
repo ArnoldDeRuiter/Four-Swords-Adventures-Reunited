@@ -8,6 +8,7 @@ import android.net.wifi.WifiManager
 import android.os.Build
 import android.os.Bundle
 import android.text.InputType
+import android.text.method.DigitsKeyListener
 import android.view.KeyEvent
 import android.view.MotionEvent
 import android.view.View
@@ -15,6 +16,7 @@ import android.view.WindowInsets
 import android.view.WindowInsetsController
 import android.view.WindowManager
 import android.widget.EditText
+import android.widget.FrameLayout
 import android.widget.Toast
 import kotlin.random.Random
 
@@ -71,15 +73,23 @@ class MainActivity : Activity() {
 
     private fun askAddress() {
         val field = EditText(this).apply {
-            inputType = InputType.TYPE_CLASS_PHONE
+            keyListener = DigitsKeyListener.getInstance("0123456789.,") // Some number keyboards only have a comma
+            setRawInputType(InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_FLAG_DECIMAL)
+            setHint(R.string.address_example)
             setText(kept.getString("address", ""))
+            setSelection(text.length)
         }
-        AlertDialog.Builder(this).setTitle(R.string.enter_address).setMessage(R.string.address_about).setView(field)
+        val side = (20 * resources.displayMetrics.density).toInt()
+        val around = FrameLayout(this).apply { setPadding(side, 0, side, 0); addView(field) }
+        val dialog = AlertDialog.Builder(this).setTitle(R.string.enter_address).setMessage(R.string.address_about).setView(around)
             .setPositiveButton(R.string.ok) { _, _ ->
-                kept.edit().putString("address", field.text.toString().trim()).apply()
+                kept.edit().putString("address", field.text.toString().trim().replace(',', '.')).apply()
                 connect()
             }
-            .setNegativeButton(R.string.cancel, null).show()
+            .setNegativeButton(R.string.cancel, null).create()
+        dialog.window?.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_VISIBLE)
+        dialog.show()
+        field.requestFocus()
     }
 
     // --- Controllers and keyboards ---

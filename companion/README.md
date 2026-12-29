@@ -27,7 +27,8 @@ If the phone doesn't shake when you're hit, turn on media vibration in Android's
 
 Touching the picture shows what can be chosen: the GBA alone or with the TV's picture and sound, 30 or 60 of those a second, the size and
 sharp or smooth dots. Held upright, both pictures are shown. Held sideways, the TV's is shown until something happens on the GBA. F with a direction
-chooses a formation, and Start with Select opens the game's options. The touch buttons disappear while a controller is used, and
+chooses a formation, and Start with Select opens the game's options. The small button by the
+directional pad turns it into a stick: drag from it in any direction, as far as you like, and it follows your finger. The touch buttons disappear while a controller is used, and
 come back when the screen is touched. `make check` runs the tests.
 
 There's no password: anyone in the same network can take a free place.

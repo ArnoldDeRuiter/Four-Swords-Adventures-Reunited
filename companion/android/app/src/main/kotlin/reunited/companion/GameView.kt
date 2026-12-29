@@ -46,6 +46,10 @@ class GameView(context: Context, private val askAddress: () -> Unit) : View(cont
     private var controller = 0 // Its buttons
     private var sticks = 0
     private var showsButtons = true
+    private var asStick = kept.getBoolean("stick", false) // A stick to drag instead of the directional pad
+    private var stickFinger = -1 // It keeps the stick until it's lifted, however far it goes
+    private var stickX = 0f // Where that finger is, from the middle
+    private var stickY = 0f
 
     private class Button(val key: Int, val name: String, val place: RectF, val round: Boolean) {
         fun near(x: Float, y: Float): Boolean {
@@ -57,6 +61,7 @@ class GameView(context: Context, private val askAddress: () -> Unit) : View(cont
 
     private var buttons = emptyList<Button>()
     private val cross = RectF()
+    private val switchPlace = RectF() // Changes between pad and stick
     private val shown = RectF()
     private val addressPlace = RectF()
     private var room = RectF()
@@ -75,7 +80,7 @@ class GameView(context: Context, private val askAddress: () -> Unit) : View(cont
     fun pause() {
         Choreographer.getInstance().removeFrameCallback(this)
         shake(false)
-        touched = 0; controller = 0; sticks = 0
+        touched = 0; controller = 0; sticks = 0; stickFinger = -1
         tell()
     }
 
@@ -144,6 +149,7 @@ class GameView(context: Context, private val askAddress: () -> Unit) : View(cont
     private fun hideButtons() {
         if (!showsButtons) return
         showsButtons = false
+        touched = 0; stickFinger = -1
         arrange()
     }
 
@@ -158,23 +164,41 @@ class GameView(context: Context, private val askAddress: () -> Unit) : View(cont
             arrange()
             return true
         }
+        if (begins && switchPlace.contains(x, y)) {
+            asStick = !asStick
+            stickFinger = -1
+            kept.edit().putBoolean("stick", asStick).apply()
+            performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
+            invalidate()
+            return true
+        }
         val lifted = when (e.actionMasked) { MotionEvent.ACTION_UP, MotionEvent.ACTION_POINTER_UP -> e.actionIndex; else -> -1 }
+        if (begins && asStick && stickFinger < 0 && onPad(x, y)) stickFinger = e.getPointerId(e.actionIndex)
+        if (e.actionMasked == MotionEvent.ACTION_CANCEL || (lifted >= 0 && e.getPointerId(lifted) == stickFinger)) stickFinger = -1
         var now = 0
         if (e.actionMasked != MotionEvent.ACTION_CANCEL)
-            for (i in 0 until e.pointerCount) if (i != lifted) now = now or keysAt(e.getX(i), e.getY(i))
-        if (begins && keysAt(x, y) == 0 && status == Native.PLAYING && (shown.contains(x, y) || (withTv && tvShown.contains(x, y)))) {
+            for (i in 0 until e.pointerCount) if (i != lifted) now = now or (if (e.getPointerId(i) == stickFinger) dragStick(e.getX(i), e.getY(i)) else keysAt(e.getX(i), e.getY(i)))
+        if (begins && !onPad(x, y) && keysAt(x, y) == 0 && status == Native.PLAYING && (shown.contains(x, y) || (withTv && tvShown.contains(x, y)))) {
             performClick()
             choose(x, y)
         }
-        if (now and touched.inv() != 0) performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
+        if (now and touched.inv() and (if (stickFinger >= 0) DIRECTIONS.inv() else -1) != 0) performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
         if (now != touched) { touched = now; tell(); invalidate() }
         return true
     }
-    private fun keysAt(x: Float, y: Float): Int {
-        val across = x - cross.centerX()
-        val down = y - cross.centerY()
+    private fun onPad(x: Float, y: Float) = hypot(x - cross.centerX(), y - cross.centerY()) < cross.width() * 0.7f
+    private fun directions(across: Float, down: Float, least: Float): Int { // Eight ways
         val far = hypot(across, down)
-        if (far < cross.width() * 0.7f) return if (far < cross.width() * 0.08f) 0 else Buttons.toward(across / far, down / far, 0.38f) // Eight ways
+        return if (far < cross.width() * least) 0 else Buttons.toward(across / far, down / far, 0.38f)
+    }
+    private fun dragStick(x: Float, y: Float): Int {
+        stickX = x - cross.centerX()
+        stickY = y - cross.centerY()
+        invalidate()
+        return directions(stickX, stickY, 0.12f)
+    }
+    private fun keysAt(x: Float, y: Float): Int {
+        if (!asStick && onPad(x, y)) return directions(x - cross.centerX(), y - cross.centerY(), 0.08f)
         return buttons.filter { it.near(x, y) }.fold(0) { all, b -> all or b.key }
     }
 
@@ -242,6 +266,7 @@ class GameView(context: Context, private val askAddress: () -> Unit) : View(cont
         if (!showsButtons) {
             buttons = emptyList()
             cross.setEmpty()
+            switchPlace.setEmpty()
             return
         }
         val middle = (top + bottom) / 2
@@ -252,10 +277,14 @@ class GameView(context: Context, private val askAddress: () -> Unit) : View(cont
         fun flat(key: Int, name: String, x: Float, y: Float, w: Float, h: Float) = Button(key, name, RectF(x - w / 2, y - h / 2, x + w / 2, y + h / 2), false)
         val shoulder = size * 0.3f
         val small = size * 0.2f
+        val wide = room.width() > room.height()
+        val switchX = if (wide) left else (left + right) / 2
+        val switchY = middle + size * (if (wide) 0.64f else -0.3f)
+        switchPlace.set(switchX - size * 0.13f, switchY - size * 0.13f, switchX + size * 0.13f, switchY + size * 0.13f)
         buttons = listOf(
             round(Buttons.A, "A", right + size * 0.24f, middle - size * 0.12f),
             round(Buttons.B, "B", right - size * 0.24f, middle + size * 0.12f),
-            if (room.width() > room.height()) flat(Buttons.FORMATION, "F", right - size * 0.24f, middle + size * 0.47f, size * 0.34f, small)
+            if (wide) flat(Buttons.FORMATION, "F", right - size * 0.24f, middle + size * 0.47f, size * 0.34f, small)
             else flat(Buttons.FORMATION, "F", (left + right) / 2, middle + size * 0.3f, size * 0.24f, small),
             flat(Buttons.L, "L", left, top + size * 0.05f + shoulder / 2, size * 0.86f, shoulder),
             flat(Buttons.R, "R", right, top + size * 0.05f + shoulder / 2, size * 0.86f, shoulder),
@@ -292,13 +321,12 @@ class GameView(context: Context, private val askAddress: () -> Unit) : View(cont
 
     private fun drawButtons(canvas: Canvas) {
         val color = COLORS.getOrElse(player) { 0xFF8A8A8A.toInt() }
+        if (asStick) drawStick(canvas, color) else drawPad(canvas, cross, 0xFF2E2E2E.toInt())
         val third = cross.width() / 3
-        fill.color = 0xFF2E2E2E.toInt()
-        canvas.drawRoundRect(cross.left, cross.top + third, cross.right, cross.bottom - third, third / 4, third / 4, fill)
-        canvas.drawRoundRect(cross.left + third, cross.top, cross.right - third, cross.bottom, third / 4, third / 4, fill)
         fill.color = color
-        for ((key, x, y) in ARMS) if (touched and key != 0)
+        if (!asStick) for ((key, x, y) in ARMS) if (touched and key != 0)
             canvas.drawCircle(cross.centerX() + x * third, cross.centerY() + y * third, third * 0.3f, fill)
+        drawSwitch(canvas)
         for (b in buttons) {
             val held = touched and b.key != 0
             fill.color = if (held) color else 0xFF2E2E2E.toInt()
@@ -308,6 +336,34 @@ class GameView(context: Context, private val askAddress: () -> Unit) : View(cont
             text.textSize = if (b.name.length > 1) b.place.height() * 0.45f else b.place.height() * 0.5f
             canvas.drawText(b.name, b.place.centerX(), b.place.centerY() + text.textSize * 0.36f, text)
         }
+    }
+
+    private fun drawPad(canvas: Canvas, at: RectF, color: Int) {
+        val third = at.width() / 3
+        fill.color = color
+        canvas.drawRoundRect(at.left, at.top + third, at.right, at.bottom - third, third / 4, third / 4, fill)
+        canvas.drawRoundRect(at.left + third, at.top, at.right - third, at.bottom, third / 4, third / 4, fill)
+    }
+    private fun drawStick(canvas: Canvas, color: Int) {
+        val most = cross.width() * 0.3f // The knob stays on its base, and points at the finger
+        val far = if (stickFinger >= 0) hypot(stickX, stickY) else 0f
+        val part = if (far > most) most / far else 1f
+        val x = if (far > 0) stickX * part else 0f
+        val y = if (far > 0) stickY * part else 0f
+        fill.color = 0xFF2E2E2E.toInt()
+        canvas.drawCircle(cross.centerX(), cross.centerY(), cross.width() / 2, fill)
+        fill.color = if (far > 0 && touched and DIRECTIONS != 0) color else 0xFF6A6A6A.toInt()
+        canvas.drawCircle(cross.centerX() + x, cross.centerY() + y, cross.width() * 0.22f, fill)
+    }
+    private fun drawSwitch(canvas: Canvas) { // Shows what one gets by touching it
+        fill.color = 0xFF2E2E2E.toInt()
+        canvas.drawRoundRect(switchPlace, switchPlace.width() / 3, switchPlace.width() / 3, fill)
+        val inside = RectF(switchPlace).apply { inset(width() * 0.24f, height() * 0.24f) }
+        if (asStick) return drawPad(canvas, inside, 0xFFBBBBBB.toInt())
+        fill.color = 0xFF6A6A6A.toInt()
+        canvas.drawCircle(inside.centerX(), inside.centerY(), inside.width() / 2, fill)
+        fill.color = 0xFFDDDDDD.toInt()
+        canvas.drawCircle(inside.centerX(), inside.centerY(), inside.width() * 0.25f, fill)
     }
 
     private fun tellStatus(canvas: Canvas) {
@@ -335,6 +391,7 @@ class GameView(context: Context, private val askAddress: () -> Unit) : View(cont
 
     private companion object {
         val COLORS = intArrayOf(0xFF3FAE5A.toInt(), 0xFFD9483B.toInt(), 0xFF4C7FE0.toInt(), 0xFF9A5BC8.toInt()) // The players', as in the game
+        const val DIRECTIONS = Buttons.RIGHT or Buttons.LEFT or Buttons.UP or Buttons.DOWN
         val ARMS = listOf(Triple(Buttons.RIGHT, 1, 0), Triple(Buttons.LEFT, -1, 0), Triple(Buttons.UP, 0, -1), Triple(Buttons.DOWN, 0, 1))
     }
 }

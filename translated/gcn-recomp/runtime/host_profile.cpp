@@ -17,7 +17,7 @@
 #include <cstdio>
 #include <cstdlib>
 
-#if defined(__linux__) && (defined(__aarch64__) || defined(__x86_64__))
+#if defined(__linux__) && (defined(__aarch64__) || defined(__x86_64__) || defined(__arm__))
 #include <algorithm>
 #include <atomic>
 #include <chrono>
@@ -44,6 +44,8 @@ void on_prof(int, siginfo_t*, void* ctx) {
     const ucontext_t* uc = (const ucontext_t*)ctx;
 #if defined(__aarch64__)
     g_samples[i].pc = (uintptr_t)uc->uc_mcontext.pc;
+#elif defined(__arm__)
+    g_samples[i].pc = (uintptr_t)uc->uc_mcontext.arm_pc;
 #else
     g_samples[i].pc = (uintptr_t)uc->uc_mcontext.gregs[REG_RIP];
 #endif
@@ -77,6 +79,12 @@ void host_profile_start() {
     } else {
         arm();
     }
+    // GCN_PROFILE_SECONDS=<seconds> writes it out by itself that long after sampling starts.
+    if (const char* s = getenv("GCN_PROFILE_SECONDS"))
+        std::thread([wait = delay + atoi(s)] {
+            std::this_thread::sleep_for(std::chrono::seconds(wait));
+            host_profile_dump();
+        }).detach();
     fprintf(stderr, "profiling to %s%s\n", getenv("GCN_PROFILE"), delay > 0 ? " after a delay" : "");
 }
 

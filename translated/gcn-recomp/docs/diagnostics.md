@@ -219,7 +219,9 @@ shell picks the headset's on Meta's runtime by itself).
 timer while `<game>_bench` or `<game>_egl` runs and writes a histogram at the end; it needs no
 perf permissions, which a Quest's shell does not have. The kernel rounds the timer, so the
 counts are proportions rather than milliseconds. `GCN_PROFILE_DELAY=<seconds>` starts
-sampling later, to profile one stretch of a route. `tools/profile_report.py <file>
+sampling later, to profile one stretch of a route. `GCN_PROFILE_SECONDS=<seconds>`
+writes the histogram that long after sampling starts, for a program that is killed rather than
+left. A game's own frontend can call `host_profile_start()` to have all of this too. `tools/profile_report.py <file>
 <unstripped binary> --addr2line=<llvm-addr2line>` sums it by function, overall and per
 thread; with `--symbolizer=<llvm-symbolizer> --outer=1` instead it names each sample by the
 outermost function of its inline chain -- the recompiled function a guest load was inlined

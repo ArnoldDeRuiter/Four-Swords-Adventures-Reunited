@@ -301,7 +301,7 @@ static void console_begin(int& argc, char**& argv) {
 #endif
     static std::vector<char*> args{argc ? argv[0] : strdup("")};
     if (FILE* f = fopen("options.txt", "r")) {
-        char line[256];
+        static char line[32768];
         while (fgets(line, sizeof(line), f)) {
             line[strcspn(line, "\r\n")] = 0;
             char* equals = strchr(line, '=');

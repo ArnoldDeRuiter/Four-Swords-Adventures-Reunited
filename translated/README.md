@@ -42,4 +42,5 @@ Put these together in `switch/four-swords/` on the SD card:
 joins by itself, and that player then has a GBA. Without one, player 1 plays with the controller.
 
 `log.txt` in that folder has the frame rate every two seconds. `options.txt` can hold options, one a line: `--scale=1` draws at the
-GameCube's own size, `--log=os,gx` writes down more.
+GameCube's own size, `--log=os,gx` writes down more, and `FOUR_SWORDS_GBAS=15` plugs in all four GBAs without
+devices, to see whether the console is fast enough. `FOUR_SWORDS_THREADS=0` runs them on the game's thread, to compare.

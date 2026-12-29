@@ -13,6 +13,8 @@ void pad_set_state(int chan, const PadState& s) {
 }
 static SiDevice g_devices[4];
 void si_set_device(int chan, SiDevice device) { g_devices[chan] = device; }
+static void (*g_quiet_handler)(uint64_t);
+void si_set_quiet_handler(void (*handler)(uint64_t)) { g_quiet_handler = handler; }
 
 static bool device_there(int chan) { return g_devices[chan] && g_devices[chan](chan, nullptr, 0, nullptr) > 0; }
 
@@ -180,7 +182,9 @@ void si_write32(uint32_t off, uint32_t v) {
             g_busy = true;
             // A device's bytes take their real time: 4 microseconds a bit, both ways.
             const uint32_t out = (v >> 16) & 0x7F, in = (v >> 8) & 0x7F;
-            event_schedule_in(device_there((v >> 1) & 3) ? (out + in) * 32 * (TB_FREQ / 1000000) : TB_FREQ / 20000, si_transfer_complete);
+            const uint64_t takes = device_there((v >> 1) & 3) ? (out + in) * 32 * (TB_FREQ / 1000000) : TB_FREQ / 20000;
+            if (g_quiet_handler) g_quiet_handler(now_ticks() + takes);
+            event_schedule_in(takes, si_transfer_complete);
         }
         break;
     }

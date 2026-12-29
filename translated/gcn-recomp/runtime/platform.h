@@ -37,7 +37,8 @@ bool plat_thread_start(void* (*fn)(void*), void* arg, size_t stack_size);
 [[noreturn]] void plat_thread_exit();
 // What a host thread does, for a frontend that can tell the OS: a headset runtime's thread
 // hints decide which cores and what priority the game's threads get beside its own.
-enum class ThreadRole { GuestMain, GuestWorker, RenderMain, RenderWorker };
+// A Device is something in a controller port that has a thread of its own.
+enum class ThreadRole { GuestMain, GuestWorker, RenderMain, RenderWorker, Device };
 // Called by a thread about itself: names it (top -H, the profiles) and records its OS
 // thread id under `role` for the listener below.
 void plat_thread_role(ThreadRole role, const char* name);

@@ -26,3 +26,5 @@ bool pad_motor(int chan);
 // returns whether it's plugged in: the channel has its controller if not. On the guest thread.
 using SiDevice = int (*)(int chan, const uint8_t* sent, uint32_t size, uint8_t* reply);
 void si_set_device(int chan, SiDevice device);
+// Called as a transfer starts, with when it ends: until then no device is asked anything.
+void si_set_quiet_handler(void (*handler)(uint64_t until));

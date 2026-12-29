@@ -1,6 +1,7 @@
 // Host OS services: POSIX and Windows implementations of platform.h.
 #include "platform.h"
 #include <algorithm>
+#include <atomic>
 #include <cctype>
 #include <chrono>
 #include <ctime>
@@ -486,8 +487,12 @@ void plat_thread_role(ThreadRole role, const char* name) {
     const long tid = current_tid();
 #if defined(__SWITCH__)
     // Threads stay on the core they're made on, so each kind gets one of the three.
-    const int core = role == ThreadRole::GuestMain ? 1 : role == ThreadRole::RenderMain ? 0 : 2;
-    svcSetThreadCoreMask(CUR_THREAD_HANDLE, core, 1u << core);
+    // Devices may use any that is idle, and go first: they work briefly, and the guest waits for them.
+    static std::atomic<int> devices{0};
+    const bool device = role == ThreadRole::Device;
+    const int core = role == ThreadRole::GuestMain ? 1 : role == ThreadRole::RenderMain ? 0 : device && devices++ % 2 ? 0 : 2;
+    svcSetThreadCoreMask(CUR_THREAD_HANDLE, core, device ? 7 : 1u << core);
+    if (device) svcSetThreadPriority(CUR_THREAD_HANDLE, 0x3A);
 #endif
 #if defined(__linux__)
     // The render workers (the vertex transform) yield to the rest when cores are short. A

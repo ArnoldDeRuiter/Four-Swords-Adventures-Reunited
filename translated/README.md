@@ -68,8 +68,21 @@ devices, to see whether the console is fast enough. `FOUR_SWORDS_THREADS=0` runs
 turns that on. For the same graphics on a PC, build with `-DGCN_GL_ES=ON`.
 
 The package holds no disc or BIOS. The game looks for a folder called `four-swords` with the disc and `gba_bios.bin` in it: on a USB stick, in
-`/media/internal`, in `/media/developer`, and in the app's own folder. webOS can show an app an empty folder for a stick that was plugged in after
-the app was installed, and then the app's own folder works.
+`/media/internal`, in `/media/developer`, and in the app's own folder.
+
+### If the app doesn't see the stick
+
+webOS runs each app in a closed-off folder of its own (a jail), `/var/palm/jail/org.reunited.fourswords`. A stick that was plugged in
+after that folder was set up is empty for the app. On a rooted TV, start the app once, close it, run this over SSH as root, and start it again:
+
+    for m in /tmp/usb/*/*; do mkdir -p "/var/palm/jail/org.reunited.fourswords$m" && mount --bind "$m" "/var/palm/jail/org.reunited.fourswords$m"; done
+
+It lasts until the TV restarts or the stick is unplugged. Every app needs it for its own folder. To keep it, put it in a script in
+`/var/lib/webosbrew/init.d/` that repeats it when a stick appears. This works for RetroArch on an LG G5; with this app it isn't tried yet.
+
+Or copy `four-swords` into the app's own folder, `/media/developer/apps/usr/palm/applications/org.reunited.fourswords/`.
+
+### Its files
 
 `options.txt`, `log.txt` and `saves` are beside the disc if the app can write there, and otherwise in its home folder. The log's first lines say where.
 

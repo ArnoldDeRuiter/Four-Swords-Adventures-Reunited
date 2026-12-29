@@ -106,8 +106,8 @@ machine, as those files have Nintendo's code in them. Your own computer makes it
    game. From the album there's too little memory. **LG TV**: copy the `four-swords` folder from
    `private/usb-webos/` to the top folder of a USB stick, install the `.ipk` in it on the TV (with
    [webOS Dev Manager](https://github.com/webosbrew/dev-manager-desktop) or `ares-install`), and leave the stick in the TV. Saves and
-   `log.txt` go in that folder too. webOS can show an app an empty folder instead of the stick. Then copy `four-swords` into
-   the app's own folder, `/media/developer/apps/usr/palm/applications/org.reunited.fourswords/`, which needs a rooted TV.
+   `log.txt` go in that folder too. If it doesn't find the stick,
+   see [the notes for LG TVs](translated/README.md#lg-tv).
 
 Never share what this makes. The PAL release doesn't work here yet, only on the Wii U.
 

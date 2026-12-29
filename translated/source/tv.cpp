@@ -113,10 +113,10 @@ static void drawAt(const Part &part, const Place &p, bool over) {
     if (!program) {
         program = glCreateProgram();
         glAttachShader(program, compile(GL_VERTEX_SHADER,
-            "#version 330 core\nuniform vec4 part; out vec2 at;\n"
+            GCN_GLSL_VERSION "uniform vec4 part; out vec2 at;\n"
             "void main() { vec2 c = vec2(gl_VertexID & 1, gl_VertexID >> 1); at = mix(part.xy, part.zw, c); gl_Position = vec4(c.x * 2.0 - 1.0, 1.0 - c.y * 2.0, 0.0, 1.0); }"));
         glAttachShader(program, compile(GL_FRAGMENT_SHADER,
-            "#version 330 core\nuniform sampler2D picture; in vec2 at; out vec4 color;\nvoid main() { color = texture(picture, at); }"));
+            GCN_GLSL_VERSION "uniform sampler2D picture; in vec2 at; out vec4 color;\nvoid main() { color = texture(picture, at); }"));
         glLinkProgram(program);
         where = glGetUniformLocation(program, "part");
         glGenVertexArrays(1, &corners);
@@ -149,15 +149,25 @@ static GLuint makeTexture(GLint format, int width, int height, GLenum order, GLe
 
 // --- The GBA screens ---
 
+#ifdef GCN_GL_ES
+static const GLenum GBA_DOTS = GL_UNSIGNED_SHORT_5_5_5_1; // Red is highest here, and lowest in a GBA
+#else
+static const GLenum GBA_DOTS = GL_UNSIGNED_SHORT_1_5_5_5_REV;
+#endif
 static void drawGba(int i, const Place &place) {
     static GLuint textures[4];
     static uint32_t seen[4];
-    if (!textures[i]) textures[i] = makeTexture(GL_RGB5_A1, 240, 160, GL_RGBA, GL_UNSIGNED_SHORT_1_5_5_5_REV);
+    if (!textures[i]) textures[i] = makeTexture(GL_RGB5_A1, 240, 160, GL_RGBA, GBA_DOTS);
     seen[i] = gbaPicture(i, seen[i], [&](const uint16_t *dots) {
         glActiveTexture(GL_TEXTURE0);
         glBindTexture(GL_TEXTURE_2D, textures[i]);
         glPixelStorei(GL_UNPACK_ALIGNMENT, 4);
-        glTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, 240, 160, GL_RGBA, GL_UNSIGNED_SHORT_1_5_5_5_REV, dots);
+#ifdef GCN_GL_ES
+        static uint16_t turned[240 * 160];
+        for (int d = 0; d < 240 * 160; d++) turned[d] = dots[d] << 11 | (dots[d] & 0x3E0) << 1 | (dots[d] >> 9 & 0x3E) | 1;
+        dots = turned;
+#endif
+        glTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, 240, 160, GL_RGBA, GBA_DOTS, dots);
     });
     // Each dot as a whole number of pixels stays sharp without smoothing, which is easier to read
     int to[4];
@@ -290,11 +300,13 @@ public:
     void keep(std::vector<uint32_t> &copy) const { copy = dots; }
     void putBack(const std::vector<uint32_t> &copy) { dots = copy; }
     void finish() {
-        if (!texture) texture = makeTexture(GL_RGBA8, width, height, GL_RGBA, GL_UNSIGNED_INT_8_8_8_8);
+        if (!texture) texture = makeTexture(GL_RGBA8, width, height, GL_RGBA, GL_UNSIGNED_BYTE);
         glActiveTexture(GL_TEXTURE0);
         glBindTexture(GL_TEXTURE_2D, texture);
         glPixelStorei(GL_UNPACK_ALIGNMENT, 4);
-        glTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, width, height, GL_RGBA, GL_UNSIGNED_INT_8_8_8_8, dots.data());
+        std::vector<uint32_t> turned(dots.size()); // Red is the first byte
+        for (size_t i = 0; i < dots.size(); i++) turned[i] = __builtin_bswap32(dots[i]);
+        glTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, width, height, GL_RGBA, GL_UNSIGNED_BYTE, turned.data());
     }
     void draw(float x, float y, int w, int h) const { // Its first w by h pixels
         if (texture) drawAt({ texture, 0, 0, float(w) / width, float(h) / height }, { floorf(x), floorf(y), float(w), float(h) }, true);
@@ -427,16 +439,17 @@ static void save() {
     static const char *const folder = getenv("FOUR_SWORDS_TV"), *const often = getenv("FOUR_SWORDS_TV_EVERY");
     static uint32_t count = 0;
     if (!folder || ++count % (often ? atoi(often) : 60)) return;
-    std::vector<uint8_t> dots(screen.width * screen.height * 3);
+    std::vector<uint8_t> dots(screen.width * screen.height * 4);
     glPixelStorei(GL_PACK_ALIGNMENT, 1);
-    glReadPixels(0, 0, screen.width, screen.height, GL_RGB, GL_UNSIGNED_BYTE, dots.data());
+    glReadPixels(0, 0, screen.width, screen.height, GL_RGBA, GL_UNSIGNED_BYTE, dots.data());
     glPixelStorei(GL_PACK_ALIGNMENT, 4);
     char name[30];
     snprintf(name, sizeof(name), "/tv-%06u.ppm", count);
     FILE *f = fopen((std::string(folder) + name).c_str(), "wb");
     if (!f) return;
     fprintf(f, "P6 %d %d 255\n", screen.width, screen.height);
-    for (int y = screen.height; y--;) fwrite(&dots[y * screen.width * 3], 3, screen.width, f);
+    for (int y = screen.height; y--;)
+        for (int x = 0; x < screen.width; x++) fwrite(&dots[(y * screen.width + x) * 4], 1, 3, f);
     fclose(f);
 }
 

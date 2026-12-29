@@ -13,7 +13,7 @@ their screens go to Android devices with `../companion`. [The plan](../docs/swit
 
 ## The short way
 
-`./make-game.sh pc`, `./make-game.sh switch` or `./make-game.sh switch2` does everything below. The consoles need Docker.
+`./make-game.sh pc`, `./make-game.sh switch`, `./make-game.sh switch2` or `./make-game.sh webos` does everything below. All but the PC need Docker.
 
 ## PC
 
@@ -61,6 +61,14 @@ joins by itself. *TV on Phones* in the options is on Fast here, as a sharp pictu
 `log.txt` in that folder has the frame rate every two seconds. `options.txt` can hold options, one a line: `--scale=1` draws at the
 GameCube's own size, `--log=os,gx` writes down more, and `FOUR_SWORDS_GBAS=15` plugs in all four GBAs without
 devices, to see whether the console is fast enough. `FOUR_SWORDS_THREADS=0` runs them on the game's thread, to compare.
+
+## LG TV
+
+`./make-game.sh webos` makes an `.ipk` for webOS, with the webosbrew toolchain. Programs on these TVs are 32-bit and use OpenGL ES, so `webos.cmake`
+turns that on. For the same graphics on a PC, build with `-DGCN_GL_ES=ON`.
+
+The game looks for a folder called `four-swords` with the disc in it: on a USB stick, in `/media/internal` or in `/media/developer`. It works in that
+folder, as on a Switch: `gba_bios.bin`, `options.txt`, `log.txt` and `saves` are there. If it can't write there, the log is `/tmp/four-swords.log`.
 
 ## Testing
 

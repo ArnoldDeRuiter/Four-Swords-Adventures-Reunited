@@ -41,13 +41,25 @@ static uint32_t formationOf(int x, int y) { // From -100 to 100. Nothing in betw
 static PadState pads[4]; // For someone without a GBA, which happens without its BIOS
 static uint32_t keyboard = 0, keyboardFormation = 0;
 
+#ifdef __WEBOS__
+// The LG remote's own buttons, as in SDL_webOS.h. OK is Enter
+static const SDL_Scancode REMOTE_BACK = SDL_Scancode(482), REMOTE_RED = SDL_Scancode(486), REMOTE_GREEN = SDL_Scancode(487),
+                          REMOTE_YELLOW = SDL_Scancode(488), REMOTE_BLUE = SDL_Scancode(489);
+static const uint32_t ENTER_IS = KEY_A;
+#else
+static const uint32_t ENTER_IS = KEY_START;
+#endif
 static void readKeyboard() {
     static const struct {
         SDL_Scancode code;
         uint32_t key;
-    } map[] = { { SDL_SCANCODE_X, KEY_A }, { SDL_SCANCODE_Z, KEY_B }, { SDL_SCANCODE_RETURN, KEY_START }, { SDL_SCANCODE_D, KEY_SELECT },
+    } map[] = { { SDL_SCANCODE_X, KEY_A }, { SDL_SCANCODE_Z, KEY_B }, { SDL_SCANCODE_RETURN, ENTER_IS }, { SDL_SCANCODE_D, KEY_SELECT },
         { SDL_SCANCODE_C, KEY_SELECT }, { SDL_SCANCODE_BACKSPACE, KEY_SELECT }, { SDL_SCANCODE_Q, KEY_L }, { SDL_SCANCODE_W, KEY_R }, { SDL_SCANCODE_LEFT, KEY_LEFT },
-        { SDL_SCANCODE_RIGHT, KEY_RIGHT }, { SDL_SCANCODE_UP, KEY_UP }, { SDL_SCANCODE_DOWN, KEY_DOWN }, { SDL_SCANCODE_F1, KEY_MENU } },
+        { SDL_SCANCODE_RIGHT, KEY_RIGHT }, { SDL_SCANCODE_UP, KEY_UP }, { SDL_SCANCODE_DOWN, KEY_DOWN }, { SDL_SCANCODE_F1, KEY_MENU },
+#ifdef __WEBOS__
+        { REMOTE_BACK, KEY_B }, { REMOTE_RED, KEY_START }, { REMOTE_GREEN, KEY_SELECT }, { REMOTE_YELLOW, KEY_R }, { REMOTE_BLUE, KEY_MENU },
+#endif
+    },
       formations[] = { { SDL_SCANCODE_I, FORMATION_UP }, { SDL_SCANCODE_K, FORMATION_DOWN }, { SDL_SCANCODE_J, FORMATION_LEFT },
           { SDL_SCANCODE_L, FORMATION_RIGHT } };
     const uint8_t *const down = SDL_GetKeyboardState(nullptr);

@@ -6,7 +6,7 @@ static const int MOST_VOLUME = 10;
 struct Choices { // Each is the number of a word in choices.cpp and in the menu, but for the volume
     int sharp = true; // Pixel art with crisp pixels, or as smooth as on a GameCube
     int playerOne = USES_BOTH;
-#ifdef __SWITCH__
+#if defined(__SWITCH__) || defined(__WEBOS__)
     int phoneTv = false; // How large the TV's picture is that phones can show
 #else
     int phoneTv = true;

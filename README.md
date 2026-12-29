@@ -80,6 +80,7 @@ play, and every mix of controllers, phones and second consoles works.
 | **Android 8 or newer** | No | Yes, the app | A OnePlus 5T with the game on a PC |
 | **Switch 1** with homebrew | Built, **not tried yet** | Built, **not tried yet** | Only compiled |
 | **Switch 2** with homebrew | Built, **not tried yet** | Built, **not tried yet** | Only compiled |
+| **LG TV** with webOS, rooted or in developer mode | Built, **not tried yet** | No | Only on a PC that acts as its processor, without a picture |
 
 If you try one of those consoles, please say how it went, with `log.txt` from the game's folder.
 
@@ -97,11 +98,15 @@ machine, as those files have Nintendo's code in them. Your own computer makes it
    translated/make-game.sh pc
    translated/make-game.sh switch
    translated/make-game.sh switch2
+   translated/make-game.sh webos
    ```
 
 4. **PC**: `cd private && ../translated/build/four-swords`. **Switch**: copy the `switch` folder from `private/sd-card-switch/` (or
    `private/sd-card-switch2/`) to the SD card, and start it from the homebrew menu. On a Switch 1, open that menu by holding R while opening a
-   game. From the album there's too little memory.
+   game. From the album there's too little memory. **LG TV**: copy the `four-swords` folder from
+   `private/usb-webos/` to the top folder of a USB stick, install the `.ipk` in it on the TV (with
+   [webOS Dev Manager](https://github.com/webosbrew/dev-manager-desktop) or `ares-install`), and leave the stick in the TV. Saves and
+   `log.txt` go in that folder too. Without a stick, the folder can be in `/media/internal/`.
 
 Never share what this makes. The PAL release doesn't work here yet, only on the Wii U.
 
@@ -164,6 +169,9 @@ If it keeps looking, enter the address of the machine with the game, and check t
 | Full screen | | F11 | | |
 
 On a PC, Xbox, PlayStation, Switch and GameCube controllers (with the USB adapter) work. Each one that's connected is the next player.
+
+On an LG TV, its remote is player 1: the arrows move, OK is A, Back is B, red is Start, green is Select, yellow is R, and blue opens the options.
+A controller or a phone plays better, as the remote has no L or formations.
 
 ### The Android app
 

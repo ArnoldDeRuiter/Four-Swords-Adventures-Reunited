@@ -363,10 +363,13 @@ function(gcn_add_game)
       target_compile_definitions(game_recomp PUBLIC GCN_TRACE_CALLS)
     endif()
     # Guest memory at a fixed address, so the generated code adds a constant rather than
-    # loading a pointer at every access: see GCN_MEM in runtime/recomp.h. Android only so
-    # far, where a 64-bit process's address space has room low down.
-    if(ANDROID)
-      target_compile_definitions(game_recomp PUBLIC GCN_MEM_BASE=0x2000000000ull)
+    # loading a pointer at every access: see GCN_MEM in runtime/recomp.h. A 64-bit Android
+    # process has room low down; elsewhere GCN_MEM_BASE names a gigabyte known to be free.
+    if(ANDROID AND NOT GCN_MEM_BASE)
+      set(GCN_MEM_BASE 0x2000000000ull)
+    endif()
+    if(GCN_MEM_BASE)
+      target_compile_definitions(game_recomp PUBLIC GCN_MEM_BASE=${GCN_MEM_BASE})
     endif()
     if(MSVC)
       # Generated code is enormous and machine-written: keep the optimizer honest about
@@ -412,7 +415,7 @@ function(gcn_add_game)
   # headsets, or Apple's OpenGL ES 3.0 on visionOS. One renderer source serves all three;
   # see runtime/gx/gl.h. GL entry points are resolved at runtime via a vendored glad loader;
   # macOS links the system framework directly and needs neither.
-  if(ANDROID OR GCN_VISIONOS)
+  if(ANDROID OR GCN_VISIONOS OR WEBOS)
     set(_gcn_gl_es_default ON)
   else()
     set(_gcn_gl_es_default OFF)
@@ -422,7 +425,7 @@ function(gcn_add_game)
     set(GLAD_INCLUDE_DIR ${RT}/gx/glad_es/include)
     set(GLAD_SOURCE ${RT}/gx/glad_es/src/gles2.c)
     set(GCN_GL_DEFS GCN_GL_ES)
-    if(GCN_VISIONOS)
+    if(GCN_VISIONOS OR WEBOS)
       list(APPEND GCN_GL_DEFS GCN_GL_ES30)
     endif()
   else()
@@ -482,6 +485,8 @@ function(gcn_add_game)
   if(GCN_BENCH_ONLY OR GCN_VISIONOS)
   elseif(NINTENDO_SWITCH)
     # SDL2's own list has EGL and Mesa, and glad finds the entry points.
+  elseif(WEBOS)
+    list(APPEND GCN_PLATFORM_LIBS -lGLESv2 -lEGL -ldl -lrt -lpthread)
   elseif(APPLE)
     list(APPEND GCN_PLATFORM_LIBS "-framework OpenGL")
   elseif(WIN32)
@@ -505,7 +510,7 @@ function(gcn_add_game)
     list(APPEND GCN_GAME_DEFS GCN_GUEST_CHECKS)
   endif()
   set(_default_iso "${GAME_ISO}")
-  if(NINTENDO_SWITCH)
+  if(NINTENDO_SWITCH OR WEBOS)
     set(_default_iso "")
   endif()
   set(GCN_ENTRY_DEFS

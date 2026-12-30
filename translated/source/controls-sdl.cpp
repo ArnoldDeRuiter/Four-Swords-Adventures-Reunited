@@ -41,7 +41,7 @@ static void read(SDL_GameController *c, Controller &to) {
         { SDL_CONTROLLER_BUTTON_DPAD_LEFT, PAD_LEFT, PAD_LEFT }, { SDL_CONTROLLER_BUTTON_DPAD_RIGHT, PAD_RIGHT, PAD_RIGHT },
     };
     const char *const name = SDL_GameControllerName(c);
-    const bool gameCube = name && SDL_strcasestr(name, "gamecube");
+    const bool gameCube = name && (strstr(name, "GameCube") || strstr(name, "gamecube") || strstr(name, "GAMECUBE"));
     for (auto &m : map)
         if (SDL_GameControllerGetButton(c, m.button)) to.buttons |= gameCube ? m.onGameCube : m.is;
     to.click = SDL_GameControllerGetButton(c, SDL_CONTROLLER_BUTTON_LEFTSTICK);

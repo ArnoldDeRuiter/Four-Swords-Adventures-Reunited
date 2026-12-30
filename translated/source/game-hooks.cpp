@@ -2,6 +2,7 @@
 #include "../gcn-recomp/runtime/gx/gx.h"
 #include "../gcn-recomp/runtime/gx/render.h"
 #include "../gcn-recomp/runtime/runtime.h"
+#include "gbas.h"
 
 // Where things are in the US release. As app/source/system/game-names.h has them
 static const uint32_t CONTROLLER_OF = 0x8008E328, AFTER_ASKING_FOR_FORMATION = 0x8024AF2C, PLAYERS = 0x8053AC90, SETTINGS = 0x80529DEC, RUMBLE_SETTING = 0x246;
@@ -28,6 +29,19 @@ extern "C" void hle_fn_8030A308__12cls_804AA8C8Fl(CPU *c) {
     if (!controller) return;
     mem_w32(controller + 0x60, 0x3F800000); // How far the C-Stick is pushed, 1, and where: a whole turn is 65536, and down is 0
     mem_w16(controller + 0x64, to & FORMATION_UP ? 0x8000 : to & FORMATION_LEFT ? 0xC000 : to & FORMATION_RIGHT ? 0x4000 : 0);
+}
+
+extern "C" void hle_fn_8030A2E4__12cls_804AA8C8Fl(CPU *c) {
+    // Whether this player's GBA is still there. The game doubts that after 3 steps in which it was busy, and then leaves out a whole step
+    // to ask for it, with anything drawn for one step only gone from the picture. On a slow machine a GBA can be busy for that long
+    static uint32_t seen[4];
+    static bool ever[4];
+    const uint32_t pads = c->r[3], port = c->r[4];
+    c->r[3] = 0;
+    if (port > 3) return;
+    c->r[3] = mem_r8(pads + 0xDC + port) < 3;
+    if (c->r[3]) seen[port] = gameFrames, ever[port] = true;
+    else if (ever[port] && gbaPlugged(port) && gameFrames - seen[port] < 60) c->r[3] = 1;
 }
 
 extern "C" void hle_PADControlMotor(CPU *c) {

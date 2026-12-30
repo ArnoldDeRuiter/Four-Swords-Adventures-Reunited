@@ -13,7 +13,7 @@ their screens go to Android devices with `../companion`. [The plan](../docs/swit
 
 ## The short way
 
-`./make-game.sh pc`, `./make-game.sh switch` or `./make-game.sh switch2` does everything below. The consoles need Docker.
+`./make-game.sh pc`, `./make-game.sh switch`, `./make-game.sh switch2` or `./make-game.sh webos` does everything below. All but the PC need Docker.
 
 ## PC
 
@@ -62,6 +62,30 @@ joins by itself. *TV on Phones* in the options is on Fast here, as a sharp pictu
 GameCube's own size, `--log=os,gx` writes down more, and `FOUR_SWORDS_GBAS=15` plugs in all four GBAs without
 devices, to see whether the console is fast enough. `FOUR_SWORDS_THREADS=0` runs them on the game's thread, to compare.
 
+## LG TV
+
+`./make-game.sh webos` makes an `.ipk` for webOS, with the webosbrew toolchain. Programs on these TVs are 32-bit and use OpenGL ES, so `webos.cmake`
+turns that on. The package has no SDL in it: the toolchain's can't open a window, the TV's own (2.0.14) can. For the same graphics on a PC, build with `-DGCN_GL_ES=ON`.
+
+The package holds no disc or BIOS. The game looks for a folder called `four-swords` with the disc and `gba_bios.bin` in it: on a USB stick, in
+`/media/internal`, in `/media/developer`, and in the app's own folder.
+
+### If the app doesn't see the stick
+
+webOS runs each app in a closed-off folder of its own (a jail), `/var/palm/jail/org.reunited.fourswords`. A stick that was plugged in
+after that folder was set up is empty for the app. When the app finds no game, it asks Homebrew Channel to link the stick into that folder, and
+looks again. That needs a rooted TV. By hand, over SSH as root, with the app closed:
+
+    for m in /tmp/usb/*/*; do mkdir -p "/var/palm/jail/org.reunited.fourswords$m" && mount --bind "$m" "/var/palm/jail/org.reunited.fourswords$m"; done
+
+On a TV without root, restart the TV with the stick plugged in.
+
+Or copy `four-swords` into the app's own folder, `/media/developer/apps/usr/palm/applications/org.reunited.fourswords/`.
+
+### Its files
+
+`options.txt`, `log.txt` and `saves` are beside the disc if the app can write there, and otherwise in its home folder. The log's first lines say where.
+
 ## Testing
 
 These go in front of the command, or into `options.txt`:
@@ -72,5 +96,9 @@ These go in front of the command, or into `options.txt`:
 | `FOUR_SWORDS_STAGE=2600:1:1` | Goes to level 1-1 at that frame, `FOUR_SWORDS_ROOM=1:1` to one of its rooms |
 | `FOUR_SWORDS_PLACE=2@3300:448:352` | Puts player 2 somewhere in the room, `FOUR_SWORDS_HURT=2@3400` hurts them |
 | `FOUR_SWORDS_TV=folder` | Saves what's on the screen, every `FOUR_SWORDS_TV_EVERY` frames |
+| `FOUR_SWORDS_TV_FROM=2600` | Only from that frame of the game on, also for the two below |
+| `FOUR_SWORDS_WHITE=x:y:width:height` | Logs how many white dots are there in every picture, to catch flickering text |
+| `FOUR_SWORDS_SLOW=18` | Makes each picture take that many milliseconds longer, like a slower machine |
 | `FOUR_SWORDS_MAPS=check` | Compares our maps with the game's own, byte for byte |
+| `FOUR_SWORDS_CLOUDS=check` | Compares our clouds with the game's own, byte for byte. Needs a build with `-DFOUR_SWORDS_FAST_CLOUDS=ON` |
 | `SDL_AUDIODRIVER=dummy` | Plays without a sound device, and `GCN_WAV=file` records it |

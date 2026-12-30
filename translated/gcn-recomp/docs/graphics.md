@@ -31,6 +31,10 @@ Four threads share a frame, besides the renderer's:
   gets the latest. Both are functions of what the guest did, so replays stay exact.
   `GCN_GX_TOKEN_EAGER=1` waits at every token as before; `GCN_GX_TOKEN_LAG=0` or `1`
   overrides the game. `GCN_STALLS=1` prints how long each thread waits on the others.
+  A draw-done stops every guest thread until the front end gets there, which starves a
+  loader when the renderer is slow: it moved a few hundred bytes a frame. A game can have
+  only the waiting thread sleep, as on the console (`gx::set_draw_done_sleeps`, or
+  `GCN_GX_DRAWDONE_SLEEPS=1`); unpaced runs and replays still stop them all.
 - **The front end** (`gx/fifo.cpp`) runs `gx::process` on the queue: register loads,
   vertex decoding, pixel-state snapshots, textures. Vertex arrays and textures are read when
   it reaches the draw, as the hardware reads them.
@@ -1026,6 +1030,12 @@ through the enable bits the SDK toggles. Without it the writer lapped the 64 KB 
 lines the GP had not reached were overwritten before it got there, and what it then
 parsed was a later frame's vertices.
 
+The GP follows the gather pipe line by line, except in the middle of a command. While a
+draw's vertices are still arriving it could do nothing with them, so up to 128 lines wait in
+the FIFO (`cp_set_quiet`), and a look at the CP's or PI's registers catches up first
+(`cp_catch_up`). A draw of twelve thousand vertices written one float at a time is
+hundreds of kilobytes, and following each 32 bytes of it cost more than making them.
+
 A FIFO's end register names its last line, not the address past it: the SDK sets it to
 `base + size - 4`, and the hardware wraps after the line at the end is written (the CPU's
 write pointer) or read (the GP's), as Dolphin has it. Wrapping a line early lost the last
@@ -1033,3 +1043,12 @@ line of a buffer filled to the brim -- which a display list sized by a dry run i
 pointer came back to the base with its wrap bit set, `GXEndDisplayList` took that for an
 overflow and returned a size of zero, and every call of the list drew nothing.
 `cp_end_excl` in `gx/fifo.cpp` is the exclusive end the arithmetic uses.
+
+## Quads outside the picture
+
+A tile engine may send a whole map every frame, most of it off screen. The hardware clips
+that for next to nothing; here each corner is decoded, transformed, packed and uploaded.
+`set_cull_quads(true)` drops a quad before any of that when all four corners are beyond the
+same edge of clip space, with a hundredth to spare for rounding. It looks only at draws of 16
+quads or more under one position matrix and without normals. It is off by default, because a
+headset shows more than the game's own view.

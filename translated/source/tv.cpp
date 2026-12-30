@@ -1,3 +1,4 @@
+#include "choices.h"
 #include "tv.h"
 #include <algorithm>
 #include <chrono>
@@ -6,6 +7,7 @@
 #include <cstdlib>
 #include <cstring>
 #include <string>
+#include <thread>
 #include <vector>
 #include "../gcn-recomp/runtime/gx/gl.h"
 #include "gbas.h"
@@ -113,10 +115,10 @@ static void drawAt(const Part &part, const Place &p, bool over) {
     if (!program) {
         program = glCreateProgram();
         glAttachShader(program, compile(GL_VERTEX_SHADER,
-            "#version 330 core\nuniform vec4 part; out vec2 at;\n"
+            GCN_GLSL_VERSION "uniform vec4 part; out vec2 at;\n"
             "void main() { vec2 c = vec2(gl_VertexID & 1, gl_VertexID >> 1); at = mix(part.xy, part.zw, c); gl_Position = vec4(c.x * 2.0 - 1.0, 1.0 - c.y * 2.0, 0.0, 1.0); }"));
         glAttachShader(program, compile(GL_FRAGMENT_SHADER,
-            "#version 330 core\nuniform sampler2D picture; in vec2 at; out vec4 color;\nvoid main() { color = texture(picture, at); }"));
+            GCN_GLSL_VERSION "uniform sampler2D picture; in vec2 at; out vec4 color;\nvoid main() { color = texture(picture, at); }"));
         glLinkProgram(program);
         where = glGetUniformLocation(program, "part");
         glGenVertexArrays(1, &corners);
@@ -149,15 +151,25 @@ static GLuint makeTexture(GLint format, int width, int height, GLenum order, GLe
 
 // --- The GBA screens ---
 
+#ifdef GCN_GL_ES
+static const GLenum GBA_DOTS = GL_UNSIGNED_SHORT_5_5_5_1; // Red is highest here, and lowest in a GBA
+#else
+static const GLenum GBA_DOTS = GL_UNSIGNED_SHORT_1_5_5_5_REV;
+#endif
 static void drawGba(int i, const Place &place) {
     static GLuint textures[4];
     static uint32_t seen[4];
-    if (!textures[i]) textures[i] = makeTexture(GL_RGB5_A1, 240, 160, GL_RGBA, GL_UNSIGNED_SHORT_1_5_5_5_REV);
+    if (!textures[i]) textures[i] = makeTexture(GL_RGB5_A1, 240, 160, GL_RGBA, GBA_DOTS);
     seen[i] = gbaPicture(i, seen[i], [&](const uint16_t *dots) {
         glActiveTexture(GL_TEXTURE0);
         glBindTexture(GL_TEXTURE_2D, textures[i]);
         glPixelStorei(GL_UNPACK_ALIGNMENT, 4);
-        glTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, 240, 160, GL_RGBA, GL_UNSIGNED_SHORT_1_5_5_5_REV, dots);
+#ifdef GCN_GL_ES
+        static uint16_t turned[240 * 160];
+        for (int d = 0; d < 240 * 160; d++) turned[d] = dots[d] << 11 | (dots[d] & 0x3E0) << 1 | (dots[d] >> 9 & 0x3E) | 1;
+        dots = turned;
+#endif
+        glTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, 240, 160, GL_RGBA, GBA_DOTS, dots);
     });
     // Each dot as a whole number of pixels stays sharp without smoothing, which is easier to read
     int to[4];
@@ -290,11 +302,13 @@ public:
     void keep(std::vector<uint32_t> &copy) const { copy = dots; }
     void putBack(const std::vector<uint32_t> &copy) { dots = copy; }
     void finish() {
-        if (!texture) texture = makeTexture(GL_RGBA8, width, height, GL_RGBA, GL_UNSIGNED_INT_8_8_8_8);
+        if (!texture) texture = makeTexture(GL_RGBA8, width, height, GL_RGBA, GL_UNSIGNED_BYTE);
         glActiveTexture(GL_TEXTURE0);
         glBindTexture(GL_TEXTURE_2D, texture);
         glPixelStorei(GL_UNPACK_ALIGNMENT, 4);
-        glTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, width, height, GL_RGBA, GL_UNSIGNED_INT_8_8_8_8, dots.data());
+        std::vector<uint32_t> turned(dots.size()); // Red is the first byte
+        for (size_t i = 0; i < dots.size(); i++) turned[i] = __builtin_bswap32(dots[i]);
+        glTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, width, height, GL_RGBA, GL_UNSIGNED_BYTE, turned.data());
     }
     void draw(float x, float y, int w, int h) const { // Its first w by h pixels
         if (texture) drawAt({ texture, 0, 0, float(w) / width, float(h) / height }, { floorf(x), floorf(y), float(w), float(h) }, true);
@@ -330,7 +344,7 @@ static void drawSpeed() {
     board.draw(16, 16, WIDTH, HEIGHT);
 }
 
-static char message[2][64];
+static char message[2][128];
 static int messagePlayer = -1;
 static uint32_t messageStart = 0, messageEnd = 0;
 static bool messageNew = false;
@@ -426,21 +440,55 @@ static void save() {
     // For tests: FOUR_SWORDS_TV=folder keeps the whole picture once a second, or every FOUR_SWORDS_TV_EVERY of them
     static const char *const folder = getenv("FOUR_SWORDS_TV"), *const often = getenv("FOUR_SWORDS_TV_EVERY");
     static uint32_t count = 0;
-    if (!folder || ++count % (often ? atoi(often) : 60)) return;
-    std::vector<uint8_t> dots(screen.width * screen.height * 3);
+    static const uint32_t from = getenv("FOUR_SWORDS_TV_FROM") ? atoi(getenv("FOUR_SWORDS_TV_FROM")) : 0; // The game's frame it begins at
+    // FOUR_SWORDS_WHITE=x:y:width:height logs how many white dots are there in every picture, and FOUR_SWORDS_SLOW=ms makes each take longer
+    static const char *const white = getenv("FOUR_SWORDS_WHITE"), *const slow = getenv("FOUR_SWORDS_SLOW");
+    static int place[4] = {};
+    static const bool watched = white && sscanf(white, "%d:%d:%d:%d", &place[0], &place[1], &place[2], &place[3]) == 4;
+    if (slow && gameFrames >= from) std::this_thread::sleep_for(std::chrono::milliseconds(atoi(slow)));
+    if (watched && gameFrames >= from) {
+        std::vector<uint8_t> dots(place[2] * place[3] * 4);
+        glReadPixels(place[0], screen.height - place[1] - place[3], place[2], place[3], GL_RGBA, GL_UNSIGNED_BYTE, dots.data());
+        int found = 0;
+        for (size_t i = 0; i < dots.size(); i += 4) found += std::min({ dots[i], dots[i + 1], dots[i + 2] }) > 240;
+        fprintf(stderr, "[white] frame %u: %d\n", gameFrames.load(), found);
+    }
+    if (!folder || gameFrames < from || ++count % (often ? atoi(often) : 60)) return;
+    std::vector<uint8_t> dots(screen.width * screen.height * 4);
     glPixelStorei(GL_PACK_ALIGNMENT, 1);
-    glReadPixels(0, 0, screen.width, screen.height, GL_RGB, GL_UNSIGNED_BYTE, dots.data());
+    glReadPixels(0, 0, screen.width, screen.height, GL_RGBA, GL_UNSIGNED_BYTE, dots.data());
     glPixelStorei(GL_PACK_ALIGNMENT, 4);
     char name[30];
     snprintf(name, sizeof(name), "/tv-%06u.ppm", count);
     FILE *f = fopen((std::string(folder) + name).c_str(), "wb");
     if (!f) return;
     fprintf(f, "P6 %d %d 255\n", screen.width, screen.height);
-    for (int y = screen.height; y--;) fwrite(&dots[y * screen.width * 3], 3, screen.width, f);
+    for (int y = screen.height; y--;)
+        for (int x = 0; x < screen.width; x++) fwrite(&dots[(y * screen.width + x) * 4], 1, 3, f);
     fclose(f);
 }
 
+// How smooth it was on a TV or console, for log.txt
+[[maybe_unused]] static void logSpeed() {
+    static uint32_t then = 0, last = 0, pictures = 0, longest = 0, late = 0, stepsThen = 0;
+    const uint32_t now = milliseconds(), took = now - last;
+    last = now;
+    if (!then || took > 1000) {
+        then = now, stepsThen = gameFrames, pictures = longest = late = 0;
+        return;
+    }
+    pictures++, longest = std::max(longest, took), late += took > 25;
+    if (now - then < 10000) return;
+    const float seconds = (now - then) / 1000.0f;
+    fprintf(stderr, "Speed: %.1f pictures a second, the game at %.0f%%, slowest picture %u ms, %u late, detail %s\n", pictures / seconds,
+        (gameFrames - stepsThen) / seconds / 0.6f, longest, late, choices.fine ? "fine" : "fast");
+    then = now, stepsThen = gameFrames, pictures = longest = late = 0;
+}
+
 void drawTv(int, int) {
+#if defined(__SWITCH__) || defined(__WEBOS__)
+    logSpeed();
+#endif
     for (int i = 0; i < 4; i++)
         if (gbaPlaces[i].w) drawGba(i, gbaPlaces[i]);
     if (showSpeed) drawSpeed();

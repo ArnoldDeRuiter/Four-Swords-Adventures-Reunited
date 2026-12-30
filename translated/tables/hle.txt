@@ -5,6 +5,7 @@ OSSaveContext
 OSLoadContext
 __GBAX02
 fn_8030A308__12cls_804AA8C8Fl
+fn_8030A2E4__12cls_804AA8C8Fl
 PADControlMotor
 CARDInit
 CARDProbe
@@ -24,3 +25,4 @@ CARDSetStatus
 CARDGetSerialNo
 THPVideoDecode
 drawTileMap
+GXBegin

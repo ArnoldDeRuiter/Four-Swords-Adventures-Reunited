@@ -17,13 +17,13 @@ gcn_add_game(
   IMAGE_DIR ${CMAKE_SOURCE_DIR}/../private/disc
   FPS 60
   SOURCES ${CMAKE_SOURCE_DIR}/source/gbas.cpp ${CMAKE_SOURCE_DIR}/source/game-hooks.cpp
-    ${CMAKE_SOURCE_DIR}/source/card.cpp ${CMAKE_SOURCE_DIR}/source/movies.cpp ${CMAKE_SOURCE_DIR}/source/maps.cpp ${CMAKE_SOURCE_DIR}/source/tests.cpp)
+    ${CMAKE_SOURCE_DIR}/source/card.cpp ${CMAKE_SOURCE_DIR}/source/movies.cpp ${CMAKE_SOURCE_DIR}/source/maps.cpp ${CMAKE_SOURCE_DIR}/source/clouds.cpp ${CMAKE_SOURCE_DIR}/source/tests.cpp)
 
 file(GLOB GBA_SOURCES ${CMAKE_SOURCE_DIR}/../gba/src/*.cpp)
 add_library(gba STATIC ${GBA_SOURCES})
 set_target_properties(gba PROPERTIES CXX_STANDARD 17)
 target_compile_options(gba PRIVATE -Ofast)
-if(NINTENDO_SWITCH)
+if(NINTENDO_SWITCH OR WEBOS)
   set(BIOS_FILE gba_bios.bin)
 else()
   set(BIOS_FILE ${CMAKE_SOURCE_DIR}/../private/bios/gba_bios.bin)
@@ -35,9 +35,19 @@ foreach(target four-swords four-swords_bench)
   endif()
 endforeach()
 
+# Only the TV needs this. It leaves squares of the clouds out that are outside the picture
+option(FOUR_SWORDS_FAST_CLOUDS "Skip clouds that can't be seen, unless choices.txt says not to" ${WEBOS})
+if(FOUR_SWORDS_FAST_CLOUDS)
+  foreach(target four-swords four-swords_bench)
+    if(TARGET ${target})
+      target_compile_definitions(${target} PRIVATE FOUR_SWORDS_FAST_CLOUDS)
+    endif()
+  endforeach()
+endif()
+
 # What needs a window. The benchmark has none
 if(TARGET four-swords)
-  foreach(file tv device-tv players menu choices controls-sdl controls-switch)
+  foreach(file tv device-tv players menu choices screensaver controls-sdl controls-switch)
     target_sources(four-swords PRIVATE ${CMAKE_SOURCE_DIR}/source/${file}.cpp)
   endforeach()
   set(LETTERS ${CMAKE_SOURCE_DIR}/../app/source/graphics/letters.bin)

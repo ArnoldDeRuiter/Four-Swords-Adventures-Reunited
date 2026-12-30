@@ -245,6 +245,12 @@ extern "C" void hle_OSLoadContext(CPU* c) {
     mem_w16(ctx + CTX_STATE, mem_r16(ctx + CTX_STATE) & ~OS_CONTEXT_STATE_EXC);
     auto it = g_bindings.find(ctx);
     if (it != g_bindings.end() && it->second.kind != BIND_NONE && binding_stale(&it->second, ctx)) {
+        const uint32_t entry = mem_r32(ctx + CTX_SRR0);
+        if ((entry & 3) || entry < 0x80000000 || entry >= 0x81800000) {
+            fprintf(stderr, "Context %08X was overwritten: it was saved at %08X with stack %08X, and now holds", ctx, it->second.srr0, it->second.sp);
+            for (int i = -0x100; i < 0x320; i += 4) fprintf(stderr, "%s%08X", i & 31 ? " " : "\n  ", mem_r32(ctx + i));
+            fatal("a waiting thread's context was overwritten");
+        }
         // The context was re-initialised since it was saved: a new thread on an old
         // thread's OSThread. The old one's host thread can never run again.
         HostThread* old = it->second.h;

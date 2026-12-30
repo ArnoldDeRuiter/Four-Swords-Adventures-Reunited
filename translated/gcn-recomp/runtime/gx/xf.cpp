@@ -566,6 +566,17 @@ static void load_chan(int chan) {
     unpack_rgba(tw(XF_REGS, 0x0A + chan), C.amb);
 }
 
+// lrintf is a slow library call on 32-bit ARM, and this runs four times for each lit vertex.
+static inline int32_t round_int(float v) {
+#if defined(__arm__) && defined(__ARM_FP)
+    int32_t r;
+    __asm__("vcvtr.s32.f32 %0, %1" : "=t"(r) : "t"(v));
+    return r;
+#else
+    return (int32_t)lrintf(v);
+#endif
+}
+
 static uint32_t compute_color(int chan, const InVertex& v, Vec3 pos, Vec3 nrm) {
     const ChanParams& C = g_chan[chan];
     const uint32_t cctrl = C.cctrl, actrl = C.actrl;
@@ -593,7 +604,7 @@ static uint32_t compute_color(int chan, const InVertex& v, Vec3 pos, Vec3 nrm) {
     }
     out[0] = rgb[0]; out[1] = rgb[1]; out[2] = rgb[2]; out[3] = al;
     uint32_t r = 0;
-    for (int k = 0; k < 4; k++) r = (r << 8) | (uint32_t)lrintf(std::clamp(out[k], 0.0f, 1.0f) * 255.0f);
+    for (int k = 0; k < 4; k++) r = (r << 8) | (uint32_t)round_int(std::clamp(out[k], 0.0f, 1.0f) * 255.0f);
     return r;
 }
 
@@ -1369,7 +1380,53 @@ static void submit_for_transform(std::unique_ptr<Batch> b, std::unique_ptr<Pendi
 
 static void draw_impl(const DrawCall& dc);
 
-void renderer_draw(const DrawCall& dc) {
+static bool g_cull_quads;
+void set_cull_quads(bool on) { g_cull_quads = on; }
+
+// See set_cull_quads. The quads that may show, gathered into `kept`; false if the draw is to go as it is.
+static bool cull_quads(const DrawCall& dc, std::vector<uint8_t>& kept) {
+    if (dc.count < 64 || (dc.prim != PRIM_QUADS && dc.prim != PRIM_QUADS2)) return false;
+    const Layout& L = layout_for(dc.vat);
+    if (L.pnmtx || L.nrm_desc || !L.pos_desc) return false;
+    const uint32_t m = (g_state.xf_regs[0x18] & 63) * 4;
+    float M[12], P[6];
+    for (int i = 0; i < 12; i++) M[i] = xf_f(m + i);
+    for (int i = 0; i < 6; i++) P[i] = xfr_f(0x20 + i);
+    const bool ortho = g_state.xf_regs[0x26] != 0;
+    const uint32_t before = __builtin_popcount(L.texmtx);  // bytes ahead of the position
+    kept.resize((size_t)dc.count * dc.stride);
+    uint8_t* to = kept.data();
+    const uint8_t* quad = dc.data;
+    for (uint32_t i = 0; i + 3 < dc.count; i += 4, quad += 4 * dc.stride) {
+        uint32_t outside = 15;
+        for (uint32_t k = 0; k < 4 && outside; k++) {
+            const uint8_t* p = quad + k * dc.stride + before;
+            float v[3] = {0, 0, 0};
+            L.pos_rd(attr_ptr(p, L.pos_desc, 0, L.pos_size), v, L.pos_scale);
+            const float x = M[0] * v[0] + M[1] * v[1] + M[2] * v[2] + M[3];
+            const float y = M[4] * v[0] + M[5] * v[1] + M[6] * v[2] + M[7];
+            const float z = M[8] * v[0] + M[9] * v[1] + M[10] * v[2] + M[11];
+            const float w = ortho ? 1.0f : -z;
+            const float cx = P[0] * x + P[1] * (ortho ? 1.0f : z), cy = P[2] * y + P[3] * (ortho ? 1.0f : z);
+            const float edge = w + 0.01f * fabsf(w);  // so rounding never costs a quad that shows
+            outside &= (uint32_t)(cx > edge) | (uint32_t)(-cx > edge) << 1 | (uint32_t)(cy > edge) << 2 | (uint32_t)(-cy > edge) << 3;
+        }
+        if (outside) continue;
+        memcpy(to, quad, 4 * dc.stride);
+        to += 4 * dc.stride;
+    }
+    kept.resize(to - kept.data());
+    return true;
+}
+
+void renderer_draw(const DrawCall& all) {
+    static thread_local std::vector<uint8_t> kept;
+    DrawCall dc = all;
+    if (g_cull_quads && cull_quads(all, kept)) {
+        if (kept.empty()) return;
+        dc.data = kept.data();
+        dc.count = (uint16_t)(kept.size() / dc.stride);
+    }
     if (!frametime_on()) { draw_impl(dc); return; }
     const auto t0 = std::chrono::steady_clock::now();
     draw_impl(dc);

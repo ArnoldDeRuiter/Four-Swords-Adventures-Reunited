@@ -52,10 +52,10 @@ void showOnDevices(unsigned texture, const float rect[4]) {
         program = glCreateProgram();
         // The picture's top goes to the first line in memory
         glAttachShader(program, compile(GL_VERTEX_SHADER,
-            "#version 330 core\nuniform vec4 part; out vec2 at;\n"
+            GCN_GLSL_VERSION "uniform vec4 part; out vec2 at;\n"
             "void main() { vec2 c = vec2(gl_VertexID & 1, gl_VertexID >> 1); at = mix(part.xy, part.zw, c); gl_Position = vec4(c * 2.0 - 1.0, 0.0, 1.0); }"));
         glAttachShader(program, compile(GL_FRAGMENT_SHADER,
-            "#version 330 core\nuniform sampler2D picture; uniform vec2 off; in vec2 at; out vec4 color;\n"
+            GCN_GLSL_VERSION "uniform sampler2D picture; uniform vec2 off; in vec2 at; out vec4 color;\n"
             "void main() { color = (texture(picture, at + off) + texture(picture, at - off) + texture(picture, at + vec2(off.x, -off.y)) + texture(picture, at - vec2(off.x, -off.y))) * 0.25; }"));
         glLinkProgram(program);
         where = glGetUniformLocation(program, "part");

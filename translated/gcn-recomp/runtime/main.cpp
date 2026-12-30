@@ -249,16 +249,59 @@ static bool pump_events() {
 }
 
 // ---------------------------------------------------------------------------
-#ifdef __SWITCH__
+#ifdef __WEBOS__
+#include <glob.h>
+#include <unistd.h>
+#include "webos_usb.h"
+// The disc is in a four-swords folder on a USB stick or in the TV's memory, or copied into the app's folder. webOS can hide a stick from an app.
+static std::string g_tv_disc;
+static void find_disc(const std::string& own) {
+    const std::string places[] = {"/tmp/usb/*/*/four-swords/*.*iso", "/tmp/usb/*/four-swords/*.*iso",
+                                  "/media/internal/four-swords/*.*iso", "/media/developer/four-swords/*.*iso", own + "four-swords/*.*iso"};
+    for (const std::string& place : places) {
+        glob_t found;
+        if (glob(place.c_str(), 0, nullptr, &found) == 0 && found.gl_pathc) {
+            char full[4096];
+            if (realpath(found.gl_pathv[0], full)) g_tv_disc = full;
+        }
+        globfree(&found);
+        if (!g_tv_disc.empty()) return;
+    }
+}
+static void enter_game_folder(const char* program) {
+    std::string own = program, folder;
+    own.resize(own.rfind('/') == std::string::npos ? 0 : own.rfind('/') + 1);
+    find_disc(own);
+    if (g_tv_disc.empty() && webos_usb_bind()) find_disc(own);
+    if (!g_tv_disc.empty()) {
+        folder = g_tv_disc.substr(0, g_tv_disc.rfind('/'));
+        setenv("FOUR_SWORDS_BIOS", (folder + "/gba_bios.bin").c_str(), 0);
+    }
+    // Saves go beside the disc if the app may write there
+    const char* home = getenv("HOME");
+    for (const std::string& to : {folder, std::string(home ? home : ""), own, std::string("/tmp")})
+        if (!to.empty() && access(to.c_str(), W_OK) == 0 && chdir(to.c_str()) == 0) break;
+}
+#endif
+#if defined(__SWITCH__) || defined(__WEBOS__)
 // The menu gives no arguments: options.txt has them, one a line, and NAME=value for the environment.
 void plat_network_start();  // platform.cpp
-static void switch_begin(int& argc, char**& argv) {
+static void console_begin(int& argc, char**& argv) {
+#ifdef __WEBOS__
+    enter_game_folder(argc ? argv[0] : "");
+    if (!freopen("log.txt", "w", stderr)) freopen("/tmp/four-swords.log", "w", stderr);
+#else
     freopen("log.txt", "w", stderr);
-    setvbuf(stderr, nullptr, _IOLBF, 1024);
     plat_network_start();
+#endif
+    setvbuf(stderr, nullptr, _IOLBF, 1024);
+#ifdef __WEBOS__
+    char here[4096];
+    fprintf(stderr, "Disc: %s\nSaves and options: %s\n", g_tv_disc.empty() ? "none found" : g_tv_disc.c_str(), getcwd(here, sizeof(here)) ? here : "?");
+#endif
     static std::vector<char*> args{argc ? argv[0] : strdup("")};
     if (FILE* f = fopen("options.txt", "r")) {
-        char line[256];
+        static char line[32768];
         while (fgets(line, sizeof(line), f)) {
             line[strcspn(line, "\r\n")] = 0;
             char* equals = strchr(line, '=');
@@ -274,8 +317,8 @@ static void switch_begin(int& argc, char**& argv) {
 #endif
 
 int main(int argc, char** argv) {
-#ifdef __SWITCH__
-    switch_begin(argc, argv);
+#if defined(__SWITCH__) || defined(__WEBOS__)
+    console_begin(argc, argv);
 #endif
     // The game resetting the console starts it again in a fresh process, as a power cycle
     // would -- except in a replay, which would only replay itself from the start again.
@@ -286,9 +329,12 @@ int main(int argc, char** argv) {
     });
     // Default: the image the build was configured with, else the first image in ./rom
     std::string iso_default = GCN_DEFAULT_ISO;
+#ifdef __WEBOS__
+    iso_default = g_tv_disc;
+#endif
     if (!plat_readable(iso_default.c_str())) iso_default = plat_find_file("rom", ".iso");
     if (iso_default.empty()) iso_default = plat_find_file("rom", ".ciso");
-#ifdef __SWITCH__
+#if defined(__SWITCH__) || defined(__WEBOS__)
     if (iso_default.empty()) iso_default = plat_find_file(".", ".iso");
     if (iso_default.empty()) iso_default = plat_find_file(".", ".ciso");
     const bool input_log_default = false;  // the SD card is slow
@@ -397,12 +443,27 @@ int main(int argc, char** argv) {
     // Joysticks are read without the window's focus: in --vr the headset has it, and a
     // wheel or pedals have no reason to stop when another window is clicked.
     SDL_SetHint(SDL_HINT_JOYSTICK_ALLOW_BACKGROUND_EVENTS, "1");
+#ifdef __WEBOS__
+    // One at a time: where an app has no udev, SDL still finds controllers but not haptic devices.
+    if (SDL_Init(SDL_INIT_VIDEO | SDL_INIT_AUDIO) != 0) fatal("SDL_Init: %s", SDL_GetError());
+    fprintf(stderr, "Controllers: %s\n", SDL_InitSubSystem(SDL_INIT_GAMECONTROLLER) ? SDL_GetError() : "ready");
+    SDL_InitSubSystem(SDL_INIT_HAPTIC);
+#else
     if (SDL_Init(SDL_INIT_VIDEO | SDL_INIT_AUDIO | SDL_INIT_GAMECONTROLLER | SDL_INIT_HAPTIC) != 0) fatal("SDL_Init: %s", SDL_GetError());
+#endif
     input_map_load(controls);
+#ifdef GCN_GL_ES
+    SDL_GL_SetAttribute(SDL_GL_CONTEXT_PROFILE_MASK, SDL_GL_CONTEXT_PROFILE_ES);
+#else
     SDL_GL_SetAttribute(SDL_GL_CONTEXT_PROFILE_MASK, SDL_GL_CONTEXT_PROFILE_CORE);
+#endif
     const bool gl_debug = getenv("GCN_GL_DEBUG") != nullptr;
-    SDL_GL_SetAttribute(SDL_GL_CONTEXT_FLAGS, SDL_GL_CONTEXT_FORWARD_COMPATIBLE_FLAG |
-                                                  (gl_debug ? SDL_GL_CONTEXT_DEBUG_FLAG : 0));
+#ifdef GCN_GL_ES
+    const int gl_flags = 0;  // OpenGL ES has no forward-compatible contexts, and refuses the flag
+#else
+    const int gl_flags = SDL_GL_CONTEXT_FORWARD_COMPATIBLE_FLAG;
+#endif
+    SDL_GL_SetAttribute(SDL_GL_CONTEXT_FLAGS, gl_flags | (gl_debug ? SDL_GL_CONTEXT_DEBUG_FLAG : 0));
     SDL_GL_SetAttribute(SDL_GL_DOUBLEBUFFER, 1);
     SDL_Window* win = SDL_CreateWindow(GCN_APP_LABEL, SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED,
                                        1280, g_frontend.place ? 720 : 960, SDL_WINDOW_OPENGL | SDL_WINDOW_RESIZABLE | SDL_WINDOW_ALLOW_HIGHDPI |
@@ -412,7 +473,11 @@ int main(int argc, char** argv) {
     // OpenXR runtime may want more of the context it shares (Meta's wants 4.0), and drivers
     // hand back exactly the version asked for.
     SDL_GLContext ctx = nullptr;
+#ifdef GCN_GL_ES
+    static const int kTry[][2] = {{3, 2}, {3, 1}, {3, 0}};
+#else
     static const int kTry[][2] = {{4, 6}, {4, 5}, {4, 3}, {4, 1}, {4, 0}};
+#endif
     for (const auto& v : kTry) {
         SDL_GL_SetAttribute(SDL_GL_CONTEXT_MAJOR_VERSION, v[0]);
         SDL_GL_SetAttribute(SDL_GL_CONTEXT_MINOR_VERSION, v[1]);

@@ -95,6 +95,14 @@ struct StallTimer {
 // lag"). Off unless a game turns it on: what a game does with the value is the game's.
 // GCN_GX_TOKEN_LAG=0 or 1 overrides the game.
 void set_draw_sync_lag(bool on);
+// Whether a draw-done leaves the game's other threads running until the front end gets there, as on the console, instead of
+// stopping them all. Off unless a game turns it on; GCN_GX_DRAWDONE_SLEEPS=0 or 1 overrides it. Never unpaced or in a replay.
+void set_draw_done_sleeps(bool on);
+
+// Whether quads wholly outside the picture are dropped before they are decoded, for a game
+// that sends whole tile maps of which little shows. Off by default: a frontend that shows
+// more than the game's own view needs them.
+void set_cull_quads(bool on);
 
 // Texture copies a game's CPU reads. An EFB copy is made on the GPU and never reaches RAM,
 // which is all a game drawing with it needs; one that copies the frame out and then moves

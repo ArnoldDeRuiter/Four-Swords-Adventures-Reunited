@@ -80,6 +80,7 @@ play, and every mix of controllers, phones and second consoles works.
 | **Android 8 or newer** | No | Yes, the app | A OnePlus 5T with the game on a PC |
 | **Switch 1** with homebrew | Built, **not tried yet** | Built, **not tried yet** | Only compiled |
 | **Switch 2** with homebrew | Built, **not tried yet** | Built, **not tried yet** | Only compiled |
+| **LG TV** with webOS, rooted or in developer mode | Yes | No | A rooted LG G5 with webOS 10, up to the second level, with a phone as GBA. Best with Detail on Fast |
 
 If you try one of those consoles, please say how it went, with `log.txt` from the game's folder.
 
@@ -97,11 +98,16 @@ machine, as those files have Nintendo's code in them. Your own computer makes it
    translated/make-game.sh pc
    translated/make-game.sh switch
    translated/make-game.sh switch2
+   translated/make-game.sh webos
    ```
 
 4. **PC**: `cd private && ../translated/build/four-swords`. **Switch**: copy the `switch` folder from `private/sd-card-switch/` (or
    `private/sd-card-switch2/`) to the SD card, and start it from the homebrew menu. On a Switch 1, open that menu by holding R while opening a
-   game. From the album there's too little memory.
+   game. From the album there's too little memory. **LG TV**: copy the `four-swords` folder from
+   `private/usb-webos/` to the top folder of a USB stick, install the `.ipk` in it on the TV (with
+   [webOS Dev Manager](https://github.com/webosbrew/dev-manager-desktop) or `ares-install`), and leave the stick in the TV. Saves and
+   `log.txt` go in that folder too. If it doesn't find the stick,
+   see [the notes for LG TVs](translated/README.md#lg-tv).
 
 Never share what this makes. The PAL release doesn't work here yet, only on the Wii U.
 
@@ -110,7 +116,7 @@ Never share what this makes. The PAL release doesn't work here yet, only on the 
 Both have to be in the same network. Start the game, open the app, and it finds the game by itself. The first device becomes player 1's GBA, whose
 controller still works too, and the next ones are the players without a controller. After a dropout you get your place back.
 
-If it keeps looking, enter the address of the machine with the game, and check that machine's firewall.
+If it keeps looking, enter the address of the machine with the game, which the game shows when it starts, and check that machine's firewall.
 
 > **Linux: the firewall has to let the devices in.** With ufw on, devices keep saying *Looking for the game...* until you allow UDP port 45164:
 >
@@ -143,11 +149,14 @@ If it keeps looking, enter the address of the machine with the game, and check t
 | Option | Choices |
 | --- | --- |
 | Picture | **Sharp**: crisp pixels. *Original*: as smooth as on a GameCube |
+| Detail | **Fine**: drawn at twice the GameCube's resolution. *Fast*: at its own, which is less work, for a TV or Switch that drops pictures |
 | Player 1 Uses | **Both**: the first device is player 1's GBA, and their controller works too. *Controller*, or *Phone* |
 | TV on Phones | How sharp the TV's picture on devices is. *Sharp* is 640 by 480, *Fast* 320 by 240. **Sharp** on a PC, **Fast** on a Switch |
 | Rumble | **When Hit**: whoever is hit. *Everyone* or *Player 1 Only* also have explosions and the like |
 | GBA Volume | The GBAs' tunes on the TV |
 | Show FPS | **Off** or *On* |
+
+They are kept in `choices.txt`, next to the saves folder. On an LG TV one more line there is read when the game starts: `clouds fast` leaves out the clouds outside the picture, and `clouds original` draws all of them, as the game itself does. Both look the same.
 
 ![The options on a PC](docs/pictures/pc-menu.jpg)
 
@@ -164,6 +173,16 @@ If it keeps looking, enter the address of the machine with the game, and check t
 | Full screen | | F11 | | |
 
 On a PC, Xbox, PlayStation, Switch and GameCube controllers (with the USB adapter) work. Each one that's connected is the next player.
+
+![The game on an LG TV](docs/pictures/tv-game.jpg)
+
+On an LG TV, its remote is player 1: the arrows move, OK is A and channel down is B. Channel up is Start, and pressing it twice quickly opens
+the options. Back and Home leave the game, which keeps running. On a remote with colored buttons, red is Start, green Select and yellow R, and blue
+opens the options.
+On a keyboard connected to the TV, Enter is A and Space is Start; the other keys are as on a PC. A controller, a keyboard or a phone plays better, as
+the remote has no L, R, Select or formations without colored buttons.
+
+The TV's screen saver stays away while someone plays on a phone or controller. Two minutes after the last button it may come, as usual.
 
 ### The Android app
 

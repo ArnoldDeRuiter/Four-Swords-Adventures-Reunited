@@ -14,10 +14,14 @@ static const struct {
     const char *words[3];
 } lines[] = {
     { "picture", &Choices::sharp, { "original", "sharp" } },
+    { "detail", &Choices::fine, { "fast", "fine" } },
     { "player1", &Choices::playerOne, { "both", "controller", "phone" } },
     { "phonetv", &Choices::phoneTv, { "fast", "sharp" } },
     { "rumble", &Choices::rumble, { "player1", "everyone", "whenhit" } },
     { "fps", &Choices::showSpeed, { "off", "on" } },
+#ifdef FOUR_SWORDS_FAST_CLOUDS
+    { "clouds", &Choices::fastClouds, { "original", "fast" } },
+#endif
 };
 
 void readChoices() {

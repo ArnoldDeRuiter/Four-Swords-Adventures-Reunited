@@ -184,6 +184,7 @@ Held sideways, here with the stick instead of the D-pad:
 - **Touch buttons**, or a game controller. The touch buttons go away while you use a controller, and come back when you touch the screen.
 - **D-pad or stick**: the small button by the D-pad changes it. Drag from the stick as far as you like, and Link follows your finger.
 - **C** with a direction puts the four Links in a formation, like the GameCube's C-stick.
+- **The buttons fade away** after a minute without a touch, so they don't burn into an OLED screen. Touch the screen to get them back.
 - **Tap the picture** for its options:
 
 | Option | Choices |

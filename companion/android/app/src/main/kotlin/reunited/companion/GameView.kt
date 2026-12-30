@@ -49,6 +49,10 @@ class GameView(context: Context, private val askAddress: () -> Unit) : View(cont
     private var controller = 0 // Its buttons
     private var sticks = 0
     private var showsButtons = true
+    private var fingers = false // On the screen now
+    private var waking = false // These fingers only brought the buttons back
+    private var lastTouch = SystemClock.uptimeMillis()
+    private var opacity = 255 // Of the buttons, which would burn into an OLED screen that nobody touches
     private var asStick = kept.getBoolean("stick", false) // A stick to drag instead of the directional pad
     private var stickFinger = -1 // It keeps the stick until it's lifted, however far it goes
     private var stickX = 0f // Where that finger is, from the middle
@@ -79,16 +83,20 @@ class GameView(context: Context, private val askAddress: () -> Unit) : View(cont
         Native.watch(withTv, fastTv)
     }
 
-    fun resume() = Choreographer.getInstance().postFrameCallback(this)
+    fun resume() {
+        lastTouch = SystemClock.uptimeMillis()
+        Choreographer.getInstance().postFrameCallback(this)
+    }
     fun pause() {
         Choreographer.getInstance().removeFrameCallback(this)
         shake(false)
-        touched = 0; controller = 0; sticks = 0; stickFinger = -1
+        touched = 0; controller = 0; sticks = 0; stickFinger = -1; fingers = false; waking = false
         tell()
     }
 
     override fun doFrame(time: Long) {
         Choreographer.getInstance().postFrameCallback(this)
+        fade()
         val number = Native.picture(picture, seen)
         val tvNumber = if (withTv) Native.tvPicture(tvPicture, tvSeen) else tvSeen
         val inUseNow = Native.inUse()
@@ -102,6 +110,15 @@ class GameView(context: Context, private val askAddress: () -> Unit) : View(cont
         seen = number; tvSeen = tvNumber; inUse = inUseNow; status = statusNow; player = playerNow
         if (arranges) arrange()
         invalidate()
+    }
+
+    private fun fade() {
+        val now = SystemClock.uptimeMillis()
+        if (fingers) lastTouch = now
+        val opacityNow = 255 - ((now - lastTouch - FADES_AFTER) * 255 / FADES_FOR).coerceIn(0, 255).toInt()
+        if (opacityNow == opacity) return
+        opacity = opacityNow
+        if (showsButtons) invalidate()
     }
 
     private fun shake(on: Boolean) {
@@ -172,9 +189,18 @@ class GameView(context: Context, private val askAddress: () -> Unit) : View(cont
         val x = e.getX(e.actionIndex)
         val y = e.getY(e.actionIndex)
         if (begins && status != Native.PLAYING && addressPlace.contains(x, y)) { performClick(); askAddress(); return true }
-        if (begins && !showsButtons) {
+        val ends = e.actionMasked == MotionEvent.ACTION_UP || e.actionMasked == MotionEvent.ACTION_CANCEL
+        val hidden = !showsButtons || opacity == 0
+        fingers = !ends
+        lastTouch = SystemClock.uptimeMillis()
+        if (begins && hidden) {
+            waking = true
             showsButtons = true
+            fade()
             arrange()
+        }
+        if (waking) {
+            if (ends) waking = false
             return true
         }
         if (begins && switchPlace.contains(x, y)) {
@@ -322,7 +348,10 @@ class GameView(context: Context, private val askAddress: () -> Unit) : View(cont
             }
             if (choicesUntil != 0L) choices().forEachIndexed { i, choice -> drawChoice(canvas, choicePlace(i), choice.first) }
         } else tellStatus(canvas)
-        if (showsButtons) drawButtons(canvas)
+        if (!showsButtons || opacity == 0) return
+        val layer = if (opacity < 255) canvas.saveLayerAlpha(null, opacity) else 0
+        drawButtons(canvas)
+        if (layer != 0) canvas.restoreToCount(layer)
     }
 
     private fun drawChoice(canvas: Canvas, place: RectF, name: String) {
@@ -405,6 +434,8 @@ class GameView(context: Context, private val askAddress: () -> Unit) : View(cont
 
     private companion object {
         val COLORS = intArrayOf(0xFF3FAE5A.toInt(), 0xFFD9483B.toInt(), 0xFF4C7FE0.toInt(), 0xFF9A5BC8.toInt()) // The players', as in the game
+        const val FADES_AFTER = 60_000L // Milliseconds without a touch
+        const val FADES_FOR = 1_500L
         const val DIRECTIONS = Buttons.RIGHT or Buttons.LEFT or Buttons.UP or Buttons.DOWN
         val ARMS = listOf(Triple(Buttons.RIGHT, 1, 0), Triple(Buttons.LEFT, -1, 0), Triple(Buttons.UP, 0, -1), Triple(Buttons.DOWN, 0, 1))
     }

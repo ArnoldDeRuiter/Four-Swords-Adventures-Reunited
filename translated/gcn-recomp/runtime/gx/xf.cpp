@@ -566,6 +566,17 @@ static void load_chan(int chan) {
     unpack_rgba(tw(XF_REGS, 0x0A + chan), C.amb);
 }
 
+// lrintf is a slow library call on 32-bit ARM, and this runs four times for each lit vertex.
+static inline int32_t round_int(float v) {
+#if defined(__arm__) && defined(__ARM_FP)
+    int32_t r;
+    __asm__("vcvtr.s32.f32 %0, %1" : "=t"(r) : "t"(v));
+    return r;
+#else
+    return (int32_t)lrintf(v);
+#endif
+}
+
 static uint32_t compute_color(int chan, const InVertex& v, Vec3 pos, Vec3 nrm) {
     const ChanParams& C = g_chan[chan];
     const uint32_t cctrl = C.cctrl, actrl = C.actrl;
@@ -593,7 +604,7 @@ static uint32_t compute_color(int chan, const InVertex& v, Vec3 pos, Vec3 nrm) {
     }
     out[0] = rgb[0]; out[1] = rgb[1]; out[2] = rgb[2]; out[3] = al;
     uint32_t r = 0;
-    for (int k = 0; k < 4; k++) r = (r << 8) | (uint32_t)lrintf(std::clamp(out[k], 0.0f, 1.0f) * 255.0f);
+    for (int k = 0; k < 4; k++) r = (r << 8) | (uint32_t)round_int(std::clamp(out[k], 0.0f, 1.0f) * 255.0f);
     return r;
 }
 

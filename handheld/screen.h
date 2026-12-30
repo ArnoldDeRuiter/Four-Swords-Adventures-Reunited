@@ -9,7 +9,10 @@
 #include "squeeze.h"
 
 static const int ACROSS = 30, DOWN = 20, TILES = ACROSS * DOWN, DOTS = 64;
-static const int PACKET = 1476; // Bytes, of the 1478 there's room for
+#ifndef SCREEN_PACKET
+#define SCREEN_PACKET 1476 // Bytes, of the 1478 there's room for. Less on a LAN (companion/lan.h)
+#endif
+static const int PACKET = SCREEN_PACKET;
 
 enum : uint8_t { SCREEN = 5, ARRIVED = 6 }; // The kinds of packets, after those in link.h
 struct ScreenHead { // All numbers are big-endian. Then come the tiles: their place and way in 16 bits, and then the data

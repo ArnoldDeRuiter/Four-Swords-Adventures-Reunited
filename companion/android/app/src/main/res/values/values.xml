@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="gba_only">GBA only</string>
+    <string name="with_tv">GBA + TV</string>
+    <string name="thirty">TV 30 FPS</string>
+    <string name="sixty">TV 60 FPS</string>
+    <string name="even_dots">Even dots</string>
+    <string name="fill_screen">Fill screen</string>
+    <string name="sharp">Sharp</string>
+    <string name="smooth">Smooth</string>
+    <string name="shake_as_phone">Vibrate: auto</string>
+    <string name="shake_always">Vibrate: always</string>
+    <string name="app_name">FSA Companion</string>
+    <string name="searching">Looking for the game…</string>
+    <string name="searching_more">Start it on the console, in the same network.</string>
+    <string name="searching_at">Looking at %s</string>
+    <string name="no_place">All four places are taken.</string>
+    <string name="unlike">The two apps don\'t match.</string>
+    <string name="unlike_more">Get both from the same release.</string>
+    <string name="waiting">Connected</string>
+    <string name="enter_address">Enter Address</string>
+    <string name="address_about">Type the IP address of the Switch or PC, or leave it empty to search. A PC\'s firewall has to allow UDP port 45164.</string>
+    <string name="address_example">192.168.1.20</string>
+    <string name="address_wrong">That isn\'t an IP address</string>
+    <string name="ok">OK</string>
+    <string name="cancel">Cancel</string>
+    <color name="icon_back">#1B2A22</color>
+    <style name="Game" parent="android:Theme.Material.NoActionBar">
+        <item name="android:windowBackground">@android:color/black</item>
+        <item name="android:windowLayoutInDisplayCutoutMode" tools:targetApi="27" xmlns:tools="http://schemas.android.com/tools">shortEdges</item>
+    </style>
+</resources>

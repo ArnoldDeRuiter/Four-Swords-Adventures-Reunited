@@ -7,6 +7,8 @@
 - **fsa-decomp** by its contributors: where everything is in the game's program. CC0 1.0.
 - **Dolphin** by the Dolphin Emulator Project: how the GameCube's graphics and sound chips work. `app/source/sound/mixer.h` is
   written after its `Zelda.cpp`, which is under the GNU General Public License, version 2 or later.
+- **gcn-recomp** by Ethan Nicholas: translates the game's code and stands in for the GameCube, in `translated/gcn-recomp`, with
+  changes. MIT license.
 - **wut** by its contributors: the libraries for Wii U apps. `app/source/graphics/screen.c` and `gfx_heap.h` come from it, with
   changes. zlib license.
 - **libctru** by its contributors: the library for the 3DS app. zlib license.

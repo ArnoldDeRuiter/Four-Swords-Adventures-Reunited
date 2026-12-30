@@ -2,6 +2,7 @@
 #include "game-names.h"
 #include "gamecube.h"
 #include "gba.h"
+#include "key.h"
 #include "players.h"
 #include "system.h"
 #include "test-script.h"

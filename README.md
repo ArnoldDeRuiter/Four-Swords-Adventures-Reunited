@@ -1,8 +1,10 @@
 # Four Swords Adventures: Reunited
 
-*The Legend of Zelda: Four Swords Adventures* on the GameCube is hard to play: you need four people, four Game Boy Advances and four link cables. It was hard enough to do 15-20 years ago. This gets it running on a Wii U with none of that.
+*The Legend of Zelda: Four Swords Adventures* on the GameCube is hard to play: you need four people, four Game Boy Advances and four link cables. It was hard enough to do 15-20 years ago. This gets it running with none of that: on a Wii U, a PC, an LG TV, a Switch or a Switch 2, with a 3DS, an Android phone or a second Switch as your GBA.
 
-**It also runs on a PC, a Switch and a Switch 2, with an Android phone or a second Switch as your GBA.** [All about that is below](#pc-switch-and-android).
+**[PiersonMD's Four Swords Adventures: Reunited](https://github.com/PiersonMD/Four-Swords-Adventures-Reunited) is where this comes from**: the Wii U and 3DS versions, and everything they do. This fork adds [the PC, LG TV, Switch and Android versions](#pc-lg-tv-switch-and-android), and follows the original. [Who made what](#who-made-what) is below.
+
+## Wii U and 3DS
 
 ![Four players in Shadow Battle](docs/pictures/shadow-battle.jpg)
 
@@ -46,10 +48,10 @@ For the Wii U you need:
 
 None of those are included here, and you shouldn't ask for them.
 
-To play on a Wii U, download `four-swords-setup.html` from the [latest release](../../releases/latest) and open it in a browser. The
+To play on a Wii U, download `four-swords-setup.html` from [PiersonMD's latest release](https://github.com/PiersonMD/Four-Swords-Adventures-Reunited/releases/latest) and open it in a browser. The
 [player's guide](docs/playing.md) has the setup steps.
 
-This method has only been tested on my own Wii U, and with Firefox and Brave so please let me know if there is any trouble. This was also done with Linux Mint 27, but I doubt the OS would matter.
+PiersonMD tested this on their own Wii U, with Firefox and Brave. If there is any trouble with the Wii U or 3DS version, please tell them [there](https://github.com/PiersonMD/Four-Swords-Adventures-Reunited/issues).
 
 <details>
 <summary> More Screenshots </summary>
@@ -65,7 +67,7 @@ This method has only been tested on my own Wii U, and with Firefox and Brave so 
 </details>
 
 
-## PC, Switch and Android
+## PC, LG TV, Switch and Android
 
 ![The game on a PC, with two players in a cave on their GBA screens](docs/pictures/pc-game.jpg)
 
@@ -251,7 +253,7 @@ More: [building and testing the game](translated/README.md), [the second screens
 | `gba/` | The GBA emulator, as one library |
 | `handheld/` | The Companion app for the 3DS |
 | `companion/` | The second screens on Android, a Switch or a PC, for the game on PC and Switch |
-| `translated/` | The game for PC and Switch: its code translated from PowerPC |
+| `translated/` | The game for PC, LG TV and Switch: its code translated from PowerPC |
 | `setup/` | Prepares the game's code for the app, and makes the setup page that players use |
 | `docs/` | Guides |
 | `private/` | Your own disc, its code, saves and test results. **Never share this folder** |
@@ -259,9 +261,14 @@ More: [building and testing the game](translated/README.md), [the second screens
 - [How it works](docs/how-it-works.md)
 
 
-## Other versions
+## Who made what
 
-ArnoldDeRuiter is making a version for [PC, Switch and Switch 2](https://github.com/ArnoldDeRuiter/Four-Swords-Adventures-Reunited/tree/switch-android), with an Android phone as your GBA, and one for [LG TVs](https://github.com/ArnoldDeRuiter/Four-Swords-Adventures-Reunited/tree/webos). They're separate projects, so please ask about them there. You need your own copy of the game for those too.
+- **PiersonMD** made Four Swords Adventures: Reunited, for the Wii U and 3DS: the GBA screens beside the game, the controllers, the graphics fixes and the setup page. Most of what's special about this started there.
+- **ArnoldDeRuiter** added the PC, LG TV, Switch and Switch 2 versions, and the second screens for Android, Switch and PC.
+
+PiersonMD keeps the original to the Wii U and 3DS, as they can't test and maintain the others, and links to them from there. So please ask about the PC, LG TV, Switch and Android versions [here](../../issues), not there.
+
+**Never share a finished build of the game**, for any machine. It has Nintendo's code in it. Everyone makes it from their own disc.
 
 ## License
 

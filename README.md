@@ -75,6 +75,10 @@ This method has only been tested on my own Wii U, and with Firefox and Brave so 
 - [How it works](docs/how-it-works.md)
 
 
+## Other versions
+
+ArnoldDeRuiter is making a version for [PC, Switch and Switch 2](https://github.com/ArnoldDeRuiter/Four-Swords-Adventures-Reunited/tree/switch-android), with an Android phone as your GBA, and one for [LG TVs](https://github.com/ArnoldDeRuiter/Four-Swords-Adventures-Reunited/tree/webos). They're separate projects, so please ask about them there. You need your own copy of the game for those too.
+
 ## License
 
 GNU General Public License, version 3 or later. See [LICENSE](LICENSE), and [credits](docs/credits.md) for whose work this uses.

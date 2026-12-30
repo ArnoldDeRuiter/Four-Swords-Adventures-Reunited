@@ -48,7 +48,8 @@ For the Wii U you need:
 
 None of those are included here, and you shouldn't ask for them.
 
-To play on a Wii U, download `four-swords-setup.html` from [PiersonMD's latest release](https://github.com/PiersonMD/Four-Swords-Adventures-Reunited/releases/latest) and open it in a browser. The
+To play on a Wii U, download `four-swords-setup.html` from [our latest release](../../releases/latest) and open it in a browser. The 3DS app is there too. They're
+PiersonMD's own files, and [their releases](https://github.com/PiersonMD/Four-Swords-Adventures-Reunited/releases/latest) may have a newer version. The
 [player's guide](docs/playing.md) has the setup steps.
 
 PiersonMD tested this on their own Wii U, with Firefox and Brave. If there is any trouble with the Wii U or 3DS version, please tell them [there](https://github.com/PiersonMD/Four-Swords-Adventures-Reunited/issues).
@@ -80,16 +81,18 @@ play, and every mix of controllers, phones and second consoles works.
 | --- | --- | --- | --- |
 | **PC (Linux)** | Yes | Yes, `four-swords-screen` | A real PC, both |
 | **Android 8 or newer** | No | Yes, the app | A OnePlus 5T with the game on a PC |
-| **Switch 1** with homebrew | Built, **not tried yet** | Built, **not tried yet** | Only compiled |
-| **Switch 2** with homebrew | Built, **not tried yet** | Built, **not tried yet** | Only compiled |
+| **Switch 1** with homebrew | Yes | Yes, the app | A Switch emulator (Ryujinx), both. **Not on a console yet** |
+| **Switch 2** with homebrew | Built, **not tried yet** | Built, **not tried yet** | Only compiled. It's the same code as for Switch 1 |
 | **LG TV** with webOS, rooted or in developer mode | Yes | No | A rooted LG G5 with webOS 10, up to the second level, with a phone as GBA. Best with Detail on Fast |
 
-If you try one of those consoles, please say how it went, with `log.txt` from the game's folder.
+![The Switch version, in the emulator Ryujinx](docs/pictures/switch-game.jpg)
+
+If you try a real Switch, please say how it went, with `log.txt` from the game's folder.
 
 ### Getting it
 
-The [releases](../../releases) have the apps for the second screens: Android, Switch, Switch 2 and Linux. **The game itself isn't in there**, for any
-machine, as those files have Nintendo's code in them. Your own computer makes it from your own disc:
+The [latest release](../../releases/latest) has the apps for the second screens (Android, Switch, Switch 2 and Linux), and PiersonMD's files for the Wii U and
+3DS. **The game itself isn't in there**, for any machine, as those files have Nintendo's code in them. Your own computer makes it from your own disc:
 
 1. Get this repository on Linux, with Git, CMake, Python, a C++ compiler and SDL2 (`sudo apt install git cmake g++ python3 libsdl2-dev`). For the
    consoles you need Docker too.

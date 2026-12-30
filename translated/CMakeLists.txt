@@ -56,6 +56,6 @@ if(TARGET four-swords)
 endif()
 
 if(NINTENDO_SWITCH)
-  nx_generate_nacp(OUTPUT four-swords.nacp NAME "Four Swords Adventures: Reunited" AUTHOR "Reunited" VERSION "0.2")
+  nx_generate_nacp(OUTPUT four-swords.nacp NAME "Four Swords Adventures: Reunited" AUTHOR "Reunited" VERSION "0.3")
   nx_create_nro(four-swords NACP four-swords.nacp)
 endif()

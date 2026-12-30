@@ -71,7 +71,7 @@ Each one ends with something that can be checked. The first two don't depend on 
 4. ✅ An Android app: picture, sound, touch buttons, game controllers. Tried on a OnePlus 5T with the game on a PC.
 5. Try it on real phones: delay, Wi-Fi dropouts, four at once. *Done when a button shows within 50 ms on an ordinary 5 GHz network.*
 6. ✅ Rumble, and the TV's picture and sound on the phone (`companion/tv-host.h`, `tv-player.h`), as the 3DS has them but up to 640 by 480.
-7. ✅ The same for a second Switch or PC: `companion/screen`. Tried on a PC with the real game, not on a Switch yet.
+7. ✅ The same for a second Switch or PC: `companion/screen`. Tried with the real game, on a PC and in a Switch emulator, not on a Switch yet.
 8. Console to console without a router, with the Switch's own wireless.
 
 **B. The game on ARM64**
@@ -90,7 +90,8 @@ Each one ends with something that can be checked. The first two don't depend on 
 
 1. Measure first: four GBAs and the translated game on a real Switch 1, without a picture. *If the game and the GBAs take more than 12 of a frame's
    16.7 ms, the GBAs need a faster way to run before anything else.* This can begin right after B1.
-2. The app: libnx, and OpenGL from devkitPro's Mesa. deko3d only if OpenGL is too slow.
+2. ✅ The app: libnx, and OpenGL from devkitPro's Mesa. deko3d only if OpenGL is too slow. In the emulator Ryujinx it runs, up to and in a level. That says
+   nothing about its speed on a console.
 3. The screens: TV mode as on the Wii U. In handheld mode player 1's GBA next to the game.
 4. The setup for players.
 

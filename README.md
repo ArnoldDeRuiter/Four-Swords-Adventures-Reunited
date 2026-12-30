@@ -267,7 +267,7 @@ More: [building and testing the game](translated/README.md), [the second screens
 ## Who made what
 
 - **PiersonMD** made Four Swords Adventures: Reunited, for the Wii U and 3DS: the GBA screens beside the game, the controllers, the graphics fixes and the setup page. Most of what's special about this started there.
-- **ArnoldDeRuiter** added the PC, LG TV, Switch and Switch 2 versions, and the second screens for Android, Switch and PC.
+- **ArnoldDeRuiter** added the PC, LG TV, Switch and Switch 2 versions, and the second screens for Android, Switch and PC. Claude, Anthropic's AI, wrote much of that code with them.
 
 PiersonMD keeps the original to the Wii U and 3DS, as they can't test and maintain the others, and links to them from there. So please ask about the PC, LG TV, Switch and Android versions [here](../../issues), not there.
 

@@ -3,6 +3,8 @@
 #include <cstddef>
 #include <cstdint>
 #include <string>
+#include <thread>
+#include <utility>
 #include <vector>
 
 // ---- virtual memory ----
@@ -32,6 +34,8 @@ void plat_relaunch(char** argv);
 // ---- threads ----
 // Start a thread with a `stack_size`-byte stack (reserved, not committed).
 bool plat_thread_start(void* (*fn)(void*), void* arg, size_t stack_size);
+// For a thread that never ends. std::thread::detach() throws on a Switch, so the object is kept instead.
+template <class F> void plat_thread_forever(F&& fn) { new std::thread(std::forward<F>(fn)); }
 // Terminate the calling thread. Used when the process is shutting down, so skipping
 // destructor/unwind cleanup is intentional.
 [[noreturn]] void plat_thread_exit();

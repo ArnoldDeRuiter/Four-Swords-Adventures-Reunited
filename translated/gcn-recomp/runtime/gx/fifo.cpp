@@ -284,7 +284,7 @@ static void fe_submit() {
     if (g_skim_out.empty()) return;
     static const bool started = [] {
         gx::g_fe_threaded = true;
-        std::thread(fe_thread_main).detach();
+        plat_thread_forever(fe_thread_main);
         return true;
     }();
     (void)started;

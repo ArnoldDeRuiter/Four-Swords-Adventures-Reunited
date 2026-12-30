@@ -352,8 +352,7 @@ static void ticker_main() {
 
 void threads_start_boot(uint32_t entry) {
     if (!clock_is_virtual()) {
-        static std::thread ticker(ticker_main);
-        ticker.detach();
+        plat_thread_forever(ticker_main);
     }
     HostThread* h = new_host_thread();
     // Fake a context-free start: run entry directly on a host thread.
@@ -656,7 +655,7 @@ extern "C" void debug_watch_check(CPU* c, uint32_t fn) {
 // Periodically report which game-code functions (below the SDK at 0x80100000) are active.
 uint32_t gx_frames_submitted();
 void debug_sampler_start() {
-    std::thread([] {
+    plat_thread_forever([] {
         extern std::atomic<uint32_t> g_vi_retrace_count;
         for (;;) {
             std::this_thread::sleep_for(std::chrono::seconds(1));
@@ -693,5 +692,5 @@ void debug_sampler_start() {
                 fprintf(stderr, "         guest stack:%s\n", bt.c_str());
             }
         }
-    }).detach();
+    });
 }

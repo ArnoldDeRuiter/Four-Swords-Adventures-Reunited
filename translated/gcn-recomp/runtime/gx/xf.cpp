@@ -1247,7 +1247,6 @@ static void transform_share(XfShare& s) {
 
 // Helpers that take a share of each frame alongside the worker.
 struct XfHelper {
-    std::thread thread;
     std::mutex m;
     std::condition_variable cv;
     XfShare* share = nullptr;
@@ -1278,8 +1277,7 @@ static void transform_pending(const Pending& pd, Batch& b) {
     }();
     while ((int)g_helpers.size() < threads - 1) {
         auto h = std::make_unique<XfHelper>();
-        h->thread = std::thread(helper_main, h.get());
-        h->thread.detach();
+        plat_thread_forever([to = h.get()] { helper_main(to); });
         g_helpers.push_back(std::move(h));
     }
     const size_t n = pd.draws.size();
@@ -1363,7 +1361,7 @@ static void xf_worker() {
 // render queue, a bound and not a hint.
 static void submit_for_transform(std::unique_ptr<Batch> b, std::unique_ptr<Pending> pd) {
     static const bool started = [] {
-        std::thread(xf_worker).detach();
+        plat_thread_forever(xf_worker);
         return true;
     }();
     (void)started;

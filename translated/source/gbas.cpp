@@ -77,7 +77,7 @@ public:
         begun = now_ticks();
         core = std::make_unique<Core>(bios, TURN);
         core->interpreter.skipFsaWait();
-        if (threaded()) std::thread([this] { work(); }).detach();
+        if (threaded()) plat_thread_forever([this] { work(); });
     }
     // All of these are for the game's thread
     bool there() const { return core != nullptr; }
@@ -194,9 +194,9 @@ bool gbasPossible() {
 static bool begin() {
     devices.tv.onThread = [] { plat_thread_role(ThreadRole::Device, "tv-packer"); };
     if (devices.open())
-        std::thread([] {
+        plat_thread_forever([] {
             while (true) devices.round(), std::this_thread::sleep_for(std::chrono::microseconds(16683 / CompanionHost::PER_FRAME));
-        }).detach();
+        });
     else fprintf(stderr, "UDP port %d is in use, so no device can join\n", lan::PORT);
     if (!gbasPossible()) fprintf(stderr, "There's no GBA BIOS at %s, so nobody has a GBA\n", biosFile());
     event_schedule_in(TV_FRAME / PARTS, runAll);

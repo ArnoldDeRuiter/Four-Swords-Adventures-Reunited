@@ -114,7 +114,7 @@ static bool readWholeCard() {
 static void begin() {
     have = readFile() || readWholeCard();
     fprintf(stderr, have ? "Found a saved game\n" : "There's no saved game yet\n");
-    std::thread([] {
+    plat_thread_forever([] {
         int failures = 0;
         for (uint32_t last = changes;; last = changes) {
             std::this_thread::sleep_for(std::chrono::milliseconds(300)); // The game writes in several parts: wait until it has been quiet for a moment
@@ -123,7 +123,7 @@ static void begin() {
             else if (++failures > 5) saved = changes.load(), failures = 0; // Until the next change
             else if (failures == 1) fprintf(stderr, "Couldn't write %s\n", path.c_str());
         }
-    }).detach();
+    });
 }
 
 static void changed() {

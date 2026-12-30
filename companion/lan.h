@@ -120,7 +120,8 @@ public:
                 continue;
             }
             for (Peer &p : peers) {
-                if (!p.there || p.session != session || !same(p.at, from)) continue;
+                if (!p.there || p.session != session) continue;
+                p.at = from; // Not always where it asked from: a computer can be on a network twice, with a cable and without
                 p.heard = microseconds();
                 if (data[0] == BYE) p.there = false;
                 else read(int(&p - peers), data, size);
@@ -138,7 +139,7 @@ public:
 private:
     struct Peer {
         bool there = false;
-        sockaddr_in at = {};
+        sockaddr_in at = {}, asked = {};
         uint32_t device = 0, session = 0, heard = 0, joins = 0;
     } peers[PLACES];
     Socket socket;
@@ -162,8 +163,8 @@ private:
             Peer *const p = placeFor(big(g.device));
             if (!p) answer.type = FULL;
             else {
-                if (!p->there || !same(p->at, from)) { // Otherwise only our answer got lost
-                    p->there = true, p->at = from, p->device = big(g.device), p->joins++;
+                if (!p->there || !same(p->asked, from)) { // Otherwise only our answer got lost
+                    p->there = true, p->at = p->asked = from, p->device = big(g.device), p->joins++;
                     do p->session = random();
                     while (!p->session);
                 }

@@ -3,13 +3,10 @@
 // without a controller. If there's none left, it becomes the second screen of someone who has a controller
 #include <SDL.h>
 #include <algorithm>
-#include <arpa/inet.h>
 #include <cstdlib>
 #include <cstring>
 #include <deque>
 #include <string>
-#include <sys/socket.h>
-#include <unistd.h>
 #include <vector>
 #include "../gcn-recomp/runtime/frontend.h"
 #include "../gcn-recomp/runtime/runtime.h"
@@ -363,10 +360,10 @@ static std::string ownAddress() {
     char text[INET_ADDRSTRLEN] = "";
     to.sin_family = AF_INET, to.sin_port = htons(9);
     inet_pton(AF_INET, "192.0.2.1", &to.sin_addr);
-    const int s = socket(AF_INET, SOCK_DGRAM, 0);
+    const int s = lan::makeSocket();
     if (s < 0) return "";
     const bool known = !connect(s, (const sockaddr *)&to, sizeof(to)) && !getsockname(s, (sockaddr *)&own, &size) && own.sin_addr.s_addr;
-    close(s);
+    lan::closeSocket(s);
     return known && inet_ntop(AF_INET, &own.sin_addr, text, sizeof(text)) ? text : "";
 }
 

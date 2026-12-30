@@ -192,7 +192,12 @@ struct Font { // As setup/make_letters.py writes it
     } letters[CHARACTERS];
 };
 extern "C" const uint8_t letterFile[];
-__asm__(".section .rodata\n.balign 4\n.global letterFile\nletterFile:\n.incbin \"" FOUR_SWORDS_LETTERS "\"\n.previous");
+#ifdef _WIN32
+#define LETTERS_SECTION ".section .rdata,\"dr\""
+#else
+#define LETTERS_SECTION ".section .rodata"
+#endif
+__asm__(LETTERS_SECTION "\n.balign 4\n.global letterFile\nletterFile:\n.incbin \"" FOUR_SWORDS_LETTERS "\"\n.text");
 static uint32_t big32(uint32_t v) { return __builtin_bswap32(v); } // The file has the highest byte first
 static const Font &LARGE = ((const Font *)letterFile)[0], &SMALL = ((const Font *)letterFile)[1];
 
@@ -486,7 +491,7 @@ static void save() {
 }
 
 void drawTv(int, int) {
-#if defined(__SWITCH__) || defined(__WEBOS__)
+#if defined(__SWITCH__) || defined(__WEBOS__) || defined(_WIN32)
     logSpeed();
 #endif
     for (int i = 0; i < 4; i++)

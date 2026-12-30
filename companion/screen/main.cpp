@@ -129,7 +129,12 @@ static void join() {
 // --- Text, with the letters of the game's own options ---
 
 extern "C" const uint8_t letterFile[];
-__asm__(".section .rodata\n.balign 4\n.global letterFile\nletterFile:\n.incbin \"" FOUR_SWORDS_LETTERS "\"\n.previous");
+#ifdef _WIN32
+#define LETTERS_SECTION ".section .rdata,\"dr\""
+#else
+#define LETTERS_SECTION ".section .rodata"
+#endif
+__asm__(LETTERS_SECTION "\n.balign 4\n.global letterFile\nletterFile:\n.incbin \"" FOUR_SWORDS_LETTERS "\"\n.text");
 struct Font { // As setup/make_letters.py writes it
     uint32_t height;
     struct {

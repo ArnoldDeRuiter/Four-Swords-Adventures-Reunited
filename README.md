@@ -80,6 +80,7 @@ play, and every mix of controllers, phones and second consoles works.
 | | Runs the game | Is a GBA screen and controller | Tried on |
 | --- | --- | --- | --- |
 | **PC (Linux)** | Yes | Yes, `four-swords-screen` | A real PC, both |
+| **PC (Windows 10 or 11, 64-bit)** | Yes | Yes, `four-swords-screen.exe` | Wine on Linux, both: up to and in a level, and joining each other. **Not on a real Windows PC yet** |
 | **Android 8 or newer** | No | Yes, the app | A OnePlus 5T with the game on a PC |
 | **Switch 1** with homebrew | Yes | Yes, the app | A Switch emulator (Ryujinx), both. **Not on a console yet** |
 | **Switch 2** with homebrew | Built, **not tried yet** | Built, **not tried yet** | Only compiled. It's the same code as for Switch 1 |
@@ -91,22 +92,24 @@ If you try a real Switch, please say how it went, with `log.txt` from the game's
 
 ### Getting it
 
-The [latest release](../../releases/latest) has the apps for the second screens (Android, Switch, Switch 2 and Linux), and PiersonMD's files for the Wii U and
+The [latest release](../../releases/latest) has the apps for the second screens (Android, Windows, Linux, Switch and Switch 2), and PiersonMD's files for the Wii U and
 3DS. **The game itself isn't in there**, for any machine, as those files have Nintendo's code in them. Your own computer makes it from your own disc:
 
-1. Get this repository on Linux, with Git, CMake, Python, a C++ compiler and SDL2 (`sudo apt install git cmake g++ python3 libsdl2-dev`). For the
-   consoles you need Docker too.
+1. Get this repository on Linux, with Git, CMake, Python, a C++ compiler and SDL2 (`sudo apt install git cmake g++ python3 libsdl2-dev`). For
+   everything but the Linux version you need Docker too. On Windows, do this in WSL 2 with Docker Desktop. That way hasn't been tried yet.
 2. Put your US disc, as an ISO or CISO, in `private/disc/`, and `gba_bios.bin` in `private/bios/`.
 3. Run one of these:
 
    ```
-   translated/make-game.sh pc
+   translated/make-game.sh pc        # Linux
+   translated/make-game.sh windows
    translated/make-game.sh switch
    translated/make-game.sh switch2
    translated/make-game.sh webos
    ```
 
-4. **PC**: `cd private && ../translated/build/four-swords`. **Switch**: copy the `switch` folder from `private/sd-card-switch/` (or
+4. **Linux**: `cd private && ../translated/build/four-swords`. **Windows**: copy the `four-swords` folder from `private/windows/` to any folder you
+   can write in, and start `four-swords.exe`. Saves and `log.txt` go beside it. **Switch**: copy the `switch` folder from `private/sd-card-switch/` (or
    `private/sd-card-switch2/`) to the SD card, and start it from the homebrew menu. On a Switch 1, open that menu by holding R while opening a
    game. From the album there's too little memory. **LG TV**: copy the `four-swords` folder from
    `private/usb-webos/` to the top folder of a USB stick, install the `.ipk` in it on the TV (with
@@ -137,6 +140,9 @@ If it keeps looking, enter the address of the machine with the game, which the g
 >
 > There's no password, so anyone in that network can join while the game runs. With firewalld it's `sudo firewall-cmd --add-port=45164/udp`, until
 > the next restart. A Switch needs none of this.
+
+**Windows** asks about its firewall when the game starts. Allow it on private networks, or devices can't join. The game isn't signed, so Windows may
+also warn that it doesn't know who made it.
 
 ### Screens
 
@@ -222,8 +228,8 @@ Held sideways, here with the stick instead of the D-pad:
 ### A second Switch or PC
 
 **Four Swords Screen** makes a second Switch, Switch 2 or PC a player's GBA. It has nothing of the game in it, and needs no disc or BIOS. Put
-`four-swords-screen.nro` in the SD card's `switch` folder. The album's homebrew menu is enough for it. On a PC, start `four-swords-screen`, with the
-game's address after it if you like.
+`four-swords-screen.nro` in the SD card's `switch` folder. The album's homebrew menu is enough for it. On a PC, start `four-swords-screen`
+(`four-swords-screen.exe` on Windows, one file with everything in it), with the game's address after it if you like.
 
 The buttons are those above. **Press the left stick** (SL and SR together on a sideways Joy-Con), touch the screen, or press F1 on a PC for its options:
 

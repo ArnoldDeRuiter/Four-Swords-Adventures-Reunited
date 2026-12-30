@@ -283,13 +283,21 @@ static void enter_game_folder(const char* program) {
         if (!to.empty() && access(to.c_str(), W_OK) == 0 && chdir(to.c_str()) == 0) break;
 }
 #endif
-#if defined(__SWITCH__) || defined(__WEBOS__)
+#ifdef _WIN32
+#include <filesystem>
+#endif
+#if defined(__SWITCH__) || defined(__WEBOS__) || defined(_WIN32)
 // The menu gives no arguments: options.txt has them, one a line, and NAME=value for the environment.
 void plat_network_start();  // platform.cpp
 static void console_begin(int& argc, char**& argv) {
 #ifdef __WEBOS__
     enter_game_folder(argc ? argv[0] : "");
     if (!freopen("log.txt", "w", stderr)) freopen("/tmp/four-swords.log", "w", stderr);
+#elif defined(_WIN32)
+    // Everything is in the program's own folder, wherever it's started from. A window's program has no console to print on.
+    std::error_code failed;
+    std::filesystem::current_path(plat_program_folder(), failed);
+    freopen("log.txt", "w", stderr);
 #else
     freopen("log.txt", "w", stderr);
     plat_network_start();
@@ -306,10 +314,17 @@ static void console_begin(int& argc, char**& argv) {
             line[strcspn(line, "\r\n")] = 0;
             char* equals = strchr(line, '=');
             if (line[0] == '-') args.push_back(strdup(line));
+#ifdef _WIN32
+            else if (equals && line[0] != '#') *equals = 0, _putenv_s(line, equals + 1);
+#else
             else if (equals && line[0] != '#') *equals = 0, setenv(line, equals + 1, 1);
+#endif
         }
         fclose(f);
     }
+#ifdef _WIN32
+    args.insert(args.end(), argv + 1, argv + argc);
+#endif
     argc = (int)args.size();
     args.push_back(nullptr);
     argv = args.data();
@@ -317,7 +332,7 @@ static void console_begin(int& argc, char**& argv) {
 #endif
 
 int main(int argc, char** argv) {
-#if defined(__SWITCH__) || defined(__WEBOS__)
+#if defined(__SWITCH__) || defined(__WEBOS__) || defined(_WIN32)
     console_begin(argc, argv);
 #endif
     // The game resetting the console starts it again in a fresh process, as a power cycle
@@ -334,7 +349,7 @@ int main(int argc, char** argv) {
 #endif
     if (!plat_readable(iso_default.c_str())) iso_default = plat_find_file("rom", ".iso");
     if (iso_default.empty()) iso_default = plat_find_file("rom", ".ciso");
-#if defined(__SWITCH__) || defined(__WEBOS__)
+#if defined(__SWITCH__) || defined(__WEBOS__) || defined(_WIN32)
     if (iso_default.empty()) iso_default = plat_find_file(".", ".iso");
     if (iso_default.empty()) iso_default = plat_find_file(".", ".ciso");
     const bool input_log_default = false;  // the SD card is slow
@@ -396,7 +411,13 @@ int main(int argc, char** argv) {
 #endif
 
     if (!plat_readable(iso)) {
+#ifdef _WIN32
+        const char* const missing = "No game image found. Put your " GCN_GAME_TITLE " .iso or .ciso beside this program.";
+        fprintf(stderr, "%s\n", missing);
+        plat_record_fatal(missing);
+#else
         fprintf(stderr, "No game image found. Put your " GCN_GAME_TITLE " .iso or .ciso in rom/ or pass its path.\n");
+#endif
         return 1;
     }
     mem_init();

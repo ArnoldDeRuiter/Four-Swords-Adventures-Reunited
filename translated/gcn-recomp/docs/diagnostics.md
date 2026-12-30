@@ -695,3 +695,8 @@ keeps the instruction it replaces -- the first instruction of `OSAllocFromHeap` 
 
 `HeapArray` is the small-data word `OSAllocFromHeap` loads first (`lwz r3, off(r13)`), and
 `r13` is set by `__start`. Without the hooks the panic report says the heaps were not traced.
+
+## On Windows
+
+When the program has to stop, it says why in a window as well as in the log. `GCN_NO_MESSAGES=1` leaves the window out,
+for tests that nobody watches.

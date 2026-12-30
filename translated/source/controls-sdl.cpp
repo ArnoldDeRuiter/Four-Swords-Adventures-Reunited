@@ -1,6 +1,7 @@
 // Controllers on a PC, through SDL. It knows the usual ones, and the USB adapter for GameCube controllers
 #ifndef __SWITCH__
 #include <SDL.h>
+#include <cstring>
 #include <algorithm>
 #include <cstdlib>
 #include "../gcn-recomp/runtime/hw/pad.h"

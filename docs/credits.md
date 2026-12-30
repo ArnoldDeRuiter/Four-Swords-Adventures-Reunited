@@ -11,6 +11,7 @@
   changes. MIT license.
 - **wut** by its contributors: the libraries for Wii U apps. `app/source/graphics/screen.c` and `gfx_heap.h` come from it, with
   changes. zlib license.
+- **SDL** by Sam Lantinga and its contributors: inside the Windows programs, and used by the others outside the Wii U and 3DS. zlib license.
 - **libctru** by its contributors: the library for the 3DS app. zlib license.
 - **bannertool** by Steveice10: the empty banner in `handheld/banner.bin` was made with it. MIT license.
 - **Cinzel** by Natanael Gama: the letters on the 3DS app's title and banner. SIL Open Font License.

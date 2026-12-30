@@ -1,4 +1,5 @@
 // Plays the console and its devices in one program, over this computer's own network, and loses packets on purpose
+#include <unistd.h>
 #include <cstdio>
 #include <cstdlib>
 #include <memory>

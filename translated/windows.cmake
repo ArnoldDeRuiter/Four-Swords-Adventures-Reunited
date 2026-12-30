@@ -1,0 +1,11 @@
+# Windows 10 and later, 64-bit, with MinGW-w64. One .exe with everything inside, SDL as well
+set(CMAKE_SYSTEM_NAME Windows)
+set(CMAKE_SYSTEM_PROCESSOR x86_64)
+set(CMAKE_C_COMPILER x86_64-w64-mingw32-gcc-posix)
+set(CMAKE_CXX_COMPILER x86_64-w64-mingw32-g++-posix)
+set(CMAKE_RC_COMPILER x86_64-w64-mingw32-windres)
+set(SDL2_DIR /opt/sdl2/lib/cmake/SDL2 CACHE PATH "")
+set(CMAKE_C_FLAGS_INIT "-D__USE_MINGW_ANSI_STDIO=1 -D_WIN32_WINNT=0x0A00")
+set(CMAKE_CXX_FLAGS_INIT "-D__USE_MINGW_ANSI_STDIO=1 -D_WIN32_WINNT=0x0A00")
+set(CMAKE_EXE_LINKER_FLAGS_INIT "-static -mwindows -s -Wl,--stack,16777216")
+set(GCN_OPENXR OFF CACHE BOOL "")

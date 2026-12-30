@@ -30,6 +30,9 @@ void plat_record_fatal(const char* msg);
 // Replace this process with a fresh run of the same program and arguments (argv as main
 // had it). Returns only if that failed.
 void plat_relaunch(char** argv);
+#ifdef _WIN32
+std::string plat_program_folder();  // with its last slash
+#endif
 
 // ---- threads ----
 // Start a thread with a `stack_size`-byte stack (reserved, not committed).

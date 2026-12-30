@@ -2,7 +2,7 @@
 """Packs the game for an LG TV:  make-ipk.py <build folder> <output .ipk>. It holds the game's code: keep it to yourself."""
 import gzip, io, json, pathlib, sys, tarfile
 
-APP, VERSION = 'org.reunited.fourswords', '0.3.0'
+APP, VERSION = 'org.reunited.fourswords', '4.0.0'
 build, out = map(pathlib.Path, sys.argv[1:])
 here = pathlib.Path(__file__).resolve().parent
 icon = (here / 'webos-icon.png').read_bytes()

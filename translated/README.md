@@ -13,7 +13,7 @@ their screens go to Android devices with `../companion`. [The plan](../docs/swit
 
 ## The short way
 
-`./make-game.sh pc`, `./make-game.sh switch`, `./make-game.sh switch2` or `./make-game.sh webos` does everything below. All but the PC need Docker.
+`./make-game.sh pc`, `windows`, `switch`, `switch2` or `webos` does everything below. All but `pc` need Docker.
 
 ## PC
 
@@ -25,6 +25,14 @@ cd ../private && ../translated/build/four-swords
 ```
 
 It saves to `saves/fsa-save.gci` in the folder it's started in, in the same form as the Wii U app.
+
+## Windows
+
+`./make-game.sh windows` cross-compiles it on Linux, with MinGW-w64 and SDL2 from `windows.Dockerfile`. It makes one `four-swords.exe` for 64-bit Windows 10
+and 11 that needs no other files but the disc (any name that ends in `.iso` or `.ciso`) and `gba_bios.bin` beside it. `options.txt`, `log.txt` and `saves`
+are there too. If it can't start, it says why in a window.
+
+It was only tried in Wine. For tests there, `GCN_NO_MESSAGES=1` leaves such windows out.
 
 ## Playing
 

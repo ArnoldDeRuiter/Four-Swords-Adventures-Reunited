@@ -74,7 +74,22 @@ void plat_watchdog(int seconds, int exit_code) {
 }
 
 void plat_exit_now(int code) { _exit(code); }
-void plat_relaunch(char** argv) { fflush(nullptr); _execv(argv[0], argv); }
+void plat_relaunch(char**) {
+    // The same command line again: _execv would split a path at its spaces.
+    fflush(nullptr);
+    wchar_t program[32768];
+    STARTUPINFOW start{};
+    start.cb = sizeof(start);
+    PROCESS_INFORMATION made;
+    GetModuleFileNameW(nullptr, program, 32768);
+    if (CreateProcessW(program, GetCommandLineW(), nullptr, nullptr, FALSE, 0, nullptr, nullptr, &start, &made)) _exit(0);
+}
+std::string plat_program_folder() {
+    char path[4096];
+    const DWORD n = GetModuleFileNameA(nullptr, path, sizeof(path));
+    const std::string all(path, n < sizeof(path) ? n : 0);
+    return all.substr(0, all.find_last_of("\\/") + 1);
+}
 
 static void (*g_on_interrupt)();
 static void (*g_on_fault)(const void*, int);
@@ -607,6 +622,9 @@ std::string plat_find_file(const char* dir, const char* suffix) {
 void plat_record_fatal(const char* msg) {
 #ifdef __ANDROID__
     android_set_abort_message(msg);
+#elif defined(_WIN32)
+    // A window's program has no terminal. Not where nobody would close it, as in a test.
+    if (!getenv("GCN_NO_MESSAGES")) MessageBoxA(nullptr, (std::string(msg) + "\n\nThere's more in log.txt, beside the program.").c_str(), "The game had to stop", MB_ICONERROR | MB_SETFOREGROUND);
 #else
     (void)msg;  // desktop stderr is a terminal or a file, not a ring that laps
 #endif

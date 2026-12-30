@@ -1,16 +1,20 @@
-// Carries the packets of handheld/ over a network with UDP, where the 3DS has its own wireless. For Linux, Android and libnx
+// Carries the packets of handheld/ over a network with UDP, where the 3DS has its own wireless. For Linux, Windows, Android and libnx
 #pragma once
+#ifdef _WIN32
+#include "lan-windows.h"
+#else
 #include <arpa/inet.h>
-#include <cerrno>
-#include <cstdint>
-#include <cstring>
 #include <fcntl.h>
 #include <netinet/in.h>
 #include <poll.h>
-#include <random>
 #include <sys/socket.h>
-#include <time.h>
 #include <unistd.h>
+#endif
+#include <cerrno>
+#include <cstdint>
+#include <cstring>
+#include <random>
+#include <time.h>
 
 // A network carries 1500 bytes at once: 28 are for IP and UDP, and 8 for our head
 #define SCREEN_PACKET 1464
@@ -46,6 +50,17 @@ inline uint32_t microseconds() {
     clock_gettime(CLOCK_MONOTONIC, &t);
     return uint32_t(uint64_t(t.tv_sec) * 1000000 + t.tv_nsec / 1000);
 }
+#ifdef _WIN32
+inline int makeSocket() { return startWinsock() ? int(socket(AF_INET, SOCK_DGRAM, 0)) : -1; } // Its numbers always fit
+inline void closeSocket(int fd) { closesocket(fd); }
+inline void dontWait(int fd) { u_long yes = 1; ioctlsocket(fd, FIONBIO, &yes); }
+inline bool nobodyThere() { return WSAGetLastError() == WSAECONNRESET; } // What an earlier packet of ours came upon
+#else
+inline int makeSocket() { return socket(AF_INET, SOCK_DGRAM, 0); }
+inline void closeSocket(int fd) { close(fd); }
+inline void dontWait(int fd) { fcntl(fd, F_SETFL, fcntl(fd, F_GETFL, 0) | O_NONBLOCK); }
+inline bool nobodyThere() { return errno == ECONNREFUSED; }
+#endif
 inline bool same(const sockaddr_in &a, const sockaddr_in &b) { return a.sin_addr.s_addr == b.sin_addr.s_addr && a.sin_port == b.sin_port; }
 
 class Socket {
@@ -53,11 +68,11 @@ public:
     ~Socket() { shut(); }
     bool open(uint16_t port) { // 0: any
         shut();
-        fd = socket(AF_INET, SOCK_DGRAM, 0);
+        fd = makeSocket();
         if (fd < 0) return false;
         const int yes = 1;
-        setsockopt(fd, SOL_SOCKET, SO_BROADCAST, &yes, sizeof(yes));
-        fcntl(fd, F_SETFL, fcntl(fd, F_GETFL, 0) | O_NONBLOCK);
+        setsockopt(fd, SOL_SOCKET, SO_BROADCAST, (const char *)&yes, sizeof(yes));
+        dontWait(fd);
         sockaddr_in at = {};
         at.sin_family = AF_INET;
         at.sin_port = htons(port);
@@ -67,7 +82,7 @@ public:
         return false;
     }
     void shut() {
-        if (fd >= 0) close(fd);
+        if (fd >= 0) closeSocket(fd);
         fd = -1;
     }
     bool send(const sockaddr_in &to, uint32_t session, const void *data, int size) {
@@ -77,13 +92,13 @@ public:
         memcpy(packet, &head, sizeof(head));
         memcpy(packet + sizeof(head), data, size);
         // What there's no room for is left out, as everything goes out again
-        return sendto(fd, packet, size + sizeof(head), 0, (const sockaddr *)&to, sizeof(to)) >= 0;
+        return sendto(fd, (const char *)packet, size + sizeof(head), 0, (const sockaddr *)&to, sizeof(to)) >= 0;
     }
     int receive(sockaddr_in &from, uint32_t &session, uint8_t *data) { // Returns the size, 0 if it isn't ours, or -1 if there's none
         uint8_t packet[MOST];
         socklen_t length = sizeof(from);
-        const int size = recvfrom(fd, packet, sizeof(packet), 0, (sockaddr *)&from, &length);
-        if (size < 0) return errno == ECONNREFUSED ? 0 : -1;
+        const int size = recvfrom(fd, (char *)packet, sizeof(packet), 0, (sockaddr *)&from, &length);
+        if (size < 0) return nobodyThere() ? 0 : -1;
         Head head;
         if (size <= int(sizeof(head))) return 0;
         memcpy(&head, packet, sizeof(head));
@@ -93,7 +108,8 @@ public:
         return size - sizeof(head);
     }
     void wait(int milliseconds) const {
-        pollfd p = { fd, POLLIN, 0 };
+        pollfd p = {};
+        p.fd = fd, p.events = POLLIN;
         poll(&p, 1, milliseconds);
     }
 

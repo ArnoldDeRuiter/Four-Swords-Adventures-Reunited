@@ -38,6 +38,8 @@ come back when the screen is touched. `make check` runs the tests.
 
     cd screen && cmake -S . -B build && cmake --build build && build/four-swords-screen
 
+For Windows it's the container of `translated/windows.Dockerfile`, with `-DCMAKE_TOOLCHAIN_FILE=/work/translated/windows.cmake`.
+
 For a Switch, use devkitPro's container as in [`translated/`](../translated/README.md), with `-DCMAKE_TOOLCHAIN_FILE=/opt/devkitpro/cmake/Switch.cmake`. For
 a Switch 2 it's the container of `translated/switch2.Dockerfile`, with `/opt/devkitpro/libounce/cmake/Switch2.cmake`. Everything it can do is in
 [the main README](../README.md#a-second-switch-or-pc).

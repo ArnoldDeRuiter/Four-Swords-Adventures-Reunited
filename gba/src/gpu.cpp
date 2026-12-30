@@ -23,6 +23,12 @@
 #include <cstdlib>
 #include <malloc.h>
 #include <mutex>
+#ifdef _WIN32
+#define memalign(edge, size) _aligned_malloc(size, edge)
+#define freeAligned _aligned_free
+#else
+#define freeAligned free
+#endif
 
 // Pictures the app is done with, kept for reuse since a few are made every frame. All GBAs share them
 static std::mutex poolMutex;
@@ -37,7 +43,7 @@ static uint32_t *newPicture() {
 void Gpu::freePicture(uint32_t *picture) {
     std::lock_guard<std::mutex> guard(poolMutex);
     if (poolCount < 8) pool[poolCount++] = picture;
-    else free(picture);
+    else freeAligned(picture);
 }
 
 uint32_t *Gpu::takePicture() {
